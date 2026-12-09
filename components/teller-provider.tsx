@@ -5,13 +5,13 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
 import type { Recipe } from "@/lib/core/types";
 import { PRODUCTS, PRODUCT_BY_ID } from "@/lib/mock/products";
-import { DEFAULT_PLAN, RECIPES, RECIPE_BY_ID } from "@/lib/mock/recipes";
+import { DEFAULT_PLAN } from "@/lib/mock/recipes";
 import { buildMockOffers } from "@/lib/offers/mock-provider";
 import { relateOffersToPlan, type OfferRelation } from "@/lib/offers/plan-relation";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";
+import type { Preferences } from "@/lib/planner/swap";
 
 const STORAGE_KEY = "teller:v1";
-const KNOWN_IDS = new Set(RECIPES.map((r) => r.id));
 
 export interface PlanDay {
   dayIndex: number;
@@ -20,6 +20,10 @@ export interface PlanDay {
 }
 
 interface TellerContextValue {
+  /** Alle Rezepte aus der Datenbank (importierte zuerst) */
+  recipes: Recipe[];
+  recipeById: ReadonlyMap<string, Recipe>;
+  preferences: Preferences;
   state: AppState;
   dispatch: React.Dispatch<Action>;
   now: Date;
@@ -33,20 +37,25 @@ interface TellerContextValue {
 
 const TellerContext = createContext<TellerContextValue | null>(null);
 
-export function TellerProvider({ children }: { children: React.ReactNode }) {
+export function TellerProvider({ children, recipes: library }: { children: React.ReactNode; recipes: Recipe[] }) {
   const [state, dispatch] = useReducer(reducer, DEFAULT_PLAN, createInitialState);
   const [now, setNow] = useState<Date | null>(null);
+  const recipeById = useMemo(() => new Map(library.map((r) => [r.id, r])), [library]);
+  // Fallback, falls ein Rezept fehlt (z. B. gelöscht): erstes verfügbares Rezept
+  const resolve = useCallback((id: string) => recipeById.get(id) ?? recipeById.get(DEFAULT_PLAN[0]) ?? library[0], [recipeById, library]);
 
   // Zustand erst im Browser laden – vermeidet Hydration-Abweichungen bei Datum und localStorage.
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(STORAGE_KEY);
-      const parsed = raw ? parseStoredState(JSON.parse(raw), KNOWN_IDS) : null;
+      const parsed = raw ? parseStoredState(JSON.parse(raw), new Set(library.map((r) => r.id)), DEFAULT_PLAN) : null;
       if (parsed) dispatch({ type: "replace", state: parsed });
     } catch {
       // Defekter Speicher: mit Standardwerten weitermachen.
     }
     setNow(new Date());
+    // Nur beim ersten Laden; spätere Änderungen der Bibliothek ersetzen den Plan nicht.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -60,8 +69,12 @@ export function TellerProvider({ children }: { children: React.ReactNode }) {
 
   const { settings } = state;
   const recipes = useMemo(
-    () => state.plan.slice(0, settings.meals).map((id) => RECIPE_BY_ID.get(id)!),
-    [state.plan, settings.meals],
+    () => state.plan.slice(0, settings.meals).map(resolve),
+    [state.plan, settings.meals, resolve],
+  );
+  const preferences = useMemo<Preferences>(
+    () => ({ diet: settings.diet, exclusions: settings.exclusions }),
+    [settings.diet, settings.exclusions],
   );
 
   const evaluation = useMemo(
@@ -92,8 +105,11 @@ export function TellerProvider({ children }: { children: React.ReactNode }) {
   }, [now, days, settings.favoriteStores]);
 
   const value = useMemo<TellerContextValue | null>(
-    () => (now ? { state, dispatch, now, days, evaluation, offers, priceOf, totalOf } : null),
-    [state, now, days, evaluation, offers, priceOf, totalOf],
+    () =>
+      now
+        ? { recipes: library, recipeById, preferences, state, dispatch, now, days, evaluation, offers, priceOf, totalOf }
+        : null,
+    [library, recipeById, preferences, state, now, days, evaluation, offers, priceOf, totalOf],
   );
 
   return (

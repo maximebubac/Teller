@@ -8,9 +8,36 @@ import type { Recipe } from "@/lib/core/types";
 
 export type DietPreference = "alles" | "vegetarisch" | "vegan";
 
+export interface Preferences {
+  diet: DietPreference;
+  /** Zutaten, die nicht vorkommen dürfen („pilze“, „koriander“) */
+  exclusions: readonly string[];
+}
+
 export function matchesDiet(recipe: Recipe, diet: DietPreference): boolean {
   if (diet === "alles") return true;
   return recipe.diet.includes(diet);
+}
+
+/**
+ * Ausgeschlossene Zutat, die im Rezept vorkommt – oder null.
+ * Kurze Wörter (< 4 Zeichen) nur am Wortanfang („Ei“ trifft nicht „Eisbergsalat“),
+ * längere auch in Komposita („Pilz“ trifft „Steinpilze“).
+ */
+export function excludedIngredient(recipe: Recipe, exclusions: readonly string[]): string | null {
+  for (const raw of exclusions) {
+    const word = raw.trim().toLowerCase();
+    if (word.length < 2) continue;
+    const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const re = new RegExp(word.length >= 4 ? escaped : `(^|[\\s-])${escaped}(?:er|en|n|e|s)?(?![a-zäöüß])`, "i");
+    const hit = recipe.ingredients.find((i) => re.test(i.name));
+    if (hit) return hit.name;
+  }
+  return null;
+}
+
+export function matchesPreferences(recipe: Recipe, prefs: Preferences): boolean {
+  return matchesDiet(recipe, prefs.diet) && excludedIngredient(recipe, prefs.exclusions) === null;
 }
 
 /** Kandidaten für einen Tag: passende Ernährung, nicht schon im Plan, andere Gerichtsart als die Nachbartage. */
@@ -18,11 +45,12 @@ export function swapCandidates(
   pool: readonly Recipe[],
   plan: readonly Recipe[],
   dayIndex: number,
-  diet: DietPreference,
+  prefs: Preferences,
 ): Recipe[] {
   const inPlan = new Set(plan.map((r) => r.id));
   const neighbours = [plan[dayIndex - 1]?.kind, plan[dayIndex + 1]?.kind].filter(Boolean);
-  const base = pool.filter((r) => !inPlan.has(r.id) && matchesDiet(r, diet));
+  // Unvollständige Rezepte (ohne Zutaten) eignen sich nicht für die automatische Planung
+  const base = pool.filter((r) => !inPlan.has(r.id) && r.status !== "unvollstaendig" && matchesPreferences(r, prefs));
   const varied = base.filter((r) => !neighbours.includes(r.kind));
   return varied.length > 0 ? varied : base;
 }
@@ -53,9 +81,9 @@ function seededRandom(seed: number): () => number {
 }
 
 /** Zufällige Woche ohne doppelte Rezepte und ohne gleiche Gerichtsart an Folgetagen. */
-export function shufflePlan(pool: readonly Recipe[], diet: DietPreference, days: number, seed: number): Recipe[] {
+export function shufflePlan(pool: readonly Recipe[], prefs: Preferences, days: number, seed: number): Recipe[] {
   const random = seededRandom(seed);
-  const remaining = pool.filter((r) => matchesDiet(r, diet));
+  const remaining = pool.filter((r) => r.status !== "unvollstaendig" && matchesPreferences(r, prefs));
   const plan: Recipe[] = [];
   while (plan.length < days && remaining.length > 0) {
     const prevKind = plan.at(-1)?.kind;
@@ -68,17 +96,17 @@ export function shufflePlan(pool: readonly Recipe[], diet: DietPreference, days:
   return plan;
 }
 
-/** Ersetzt Rezepte, die nicht zur Ernährung passen, durch den günstigsten passenden Kandidaten. */
-export function enforceDiet(
+/** Ersetzt Rezepte, die nicht zu Ernährung oder Ausschlüssen passen, durch den günstigsten passenden Kandidaten. */
+export function enforcePreferences(
   plan: readonly Recipe[],
   pool: readonly Recipe[],
-  diet: DietPreference,
+  prefs: Preferences,
   costOf: (recipe: Recipe) => number,
 ): Recipe[] {
   const result = [...plan];
   result.forEach((recipe, day) => {
-    if (matchesDiet(recipe, diet)) return;
-    const replacement = pickSwap(swapCandidates(pool, result, day, diet), costOf, 0);
+    if (matchesPreferences(recipe, prefs)) return;
+    const replacement = pickSwap(swapCandidates(pool, result, day, prefs), costOf, 0);
     if (replacement) result[day] = replacement;
   });
   return result;
@@ -91,7 +119,7 @@ export function enforceDiet(
 export function cheapenPlan(
   plan: readonly Recipe[],
   pool: readonly Recipe[],
-  diet: DietPreference,
+  prefs: Preferences,
   budgetCents: number,
   totalOf: (plan: readonly Recipe[]) => number,
   maxSteps = 7,
@@ -101,7 +129,7 @@ export function cheapenPlan(
   for (let step = 0; step < maxSteps && currentTotal > budgetCents; step++) {
     let best: { plan: Recipe[]; total: number } | null = null;
     for (let day = 0; day < current.length; day++) {
-      for (const candidate of swapCandidates(pool, current, day, diet)) {
+      for (const candidate of swapCandidates(pool, current, day, prefs)) {
         const next = [...current];
         next[day] = candidate;
         const total = totalOf(next);

@@ -1,4 +1,5 @@
-import { STORE_IDS, isStoreId, type ShoppingMode, type StoreId } from "@/lib/core/stores";
+import { z } from "zod";
+import { STORE_IDS, type ShoppingMode, type StoreId } from "@/lib/core/stores";
 import type { DietPreference } from "@/lib/planner/swap";
 
 export interface Settings {
@@ -10,6 +11,8 @@ export interface Settings {
   favoriteStores: StoreId[];
   plz: string;
   mode: ShoppingMode;
+  /** Zutaten, die nicht vorkommen sollen */
+  exclusions: string[];
 }
 
 export interface AppState {
@@ -38,6 +41,7 @@ export function createInitialState(plan: string[]): AppState {
       favoriteStores: [...DEFAULT_FAVORITES],
       plz: "10115",
       mode: "alle",
+      exclusions: [],
     },
     plan: [...plan],
     checked: {},
@@ -50,6 +54,8 @@ export type Action =
   | { type: "setMode"; mode: ShoppingMode }
   | { type: "updateSettings"; patch: Partial<Omit<Settings, "favoriteStores" | "mode">> }
   | { type: "toggleFavorite"; store: StoreId }
+  | { type: "addExclusion"; word: string }
+  | { type: "removeExclusion"; word: string }
   | { type: "setDay"; dayIndex: number; recipeId: string; advanceCursor?: boolean }
   | { type: "setPlan"; plan: string[]; reseed?: boolean }
   | { type: "toggleChecked"; productId: string }
@@ -87,6 +93,17 @@ export function reducer(state: AppState, action: Action): AppState {
       const nextMode = mode !== "alle" && !next.includes(mode) ? "alle" : mode;
       return { ...state, settings: { ...state.settings, favoriteStores: next, mode: nextMode } };
     }
+    case "addExclusion": {
+      const word = action.word.trim().replace(/\s+/g, " ").slice(0, 40);
+      const exists = state.settings.exclusions.some((w) => w.toLowerCase() === word.toLowerCase());
+      if (word.length < 2 || exists || state.settings.exclusions.length >= 20) return state;
+      return { ...state, settings: { ...state.settings, exclusions: [...state.settings.exclusions, word] } };
+    }
+    case "removeExclusion":
+      return {
+        ...state,
+        settings: { ...state.settings, exclusions: state.settings.exclusions.filter((w) => w !== action.word) },
+      };
     case "setDay": {
       if (action.dayIndex < 0 || action.dayIndex >= state.plan.length) return state;
       const plan = [...state.plan];
@@ -115,37 +132,40 @@ export function reducer(state: AppState, action: Action): AppState {
   }
 }
 
+const StoredStateSchema = z.object({
+  version: z.literal(1),
+  settings: z.object({
+    budgetCents: z.number().catch(6000),
+    persons: z.number().catch(2),
+    meals: z.number().catch(7),
+    diet: z.enum(["alles", "vegetarisch", "vegan"]).catch("alles"),
+    favoriteStores: z.array(z.enum(STORE_IDS)).min(1).catch([...DEFAULT_FAVORITES]),
+    plz: z.string().regex(/^\d{5}$/).catch("10115"),
+    mode: z.union([z.literal("alle"), z.enum(STORE_IDS)]).catch("alle"),
+    exclusions: z.array(z.string().max(40)).max(20).catch([]),
+  }),
+  plan: z.array(z.string()).length(7),
+  checked: z.record(z.string(), z.literal(true)).catch({}),
+  swapCursor: z.array(z.number()).length(7).catch(Array(7).fill(0)),
+  planSeed: z.number().catch(0),
+});
+
 /**
- * Prüft gespeicherten Zustand aus localStorage. Unbekanntes oder Kaputtes wird verworfen.
- * TODO(Etappe 2): auf ein Zod-Schema umstellen, sobald Zod für die Importe ohnehin dazukommt.
+ * Prüft gespeicherten Zustand aus localStorage mit Zod. Kaputtes wird verworfen,
+ * einzelne ungültige Felder fallen auf Standardwerte zurück. Nicht mehr vorhandene
+ * Rezepte im Plan werden durch den Standardplan ersetzt.
  */
-export function parseStoredState(raw: unknown, knownRecipeIds: ReadonlySet<string>): AppState | null {
-  if (!raw || typeof raw !== "object") return null;
-  const s = raw as Partial<AppState>;
-  if (s.version !== 1 || !s.settings || !Array.isArray(s.plan) || s.plan.length !== 7) return null;
-  if (!s.plan.every((id) => typeof id === "string" && knownRecipeIds.has(id))) return null;
-  const st = s.settings as Partial<Settings>;
-  const favorites = Array.isArray(st.favoriteStores) ? st.favoriteStores.filter((x) => isStoreId(String(x))) : [];
-  if (favorites.length === 0) return null;
-  const mode = st.mode === "alle" || (typeof st.mode === "string" && favorites.includes(st.mode as StoreId)) ? st.mode : "alle";
-  const diet = st.diet === "vegetarisch" || st.diet === "vegan" ? st.diet : "alles";
-  const num = (v: unknown, fallback: number) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
-  const base: AppState = {
-    version: 1,
-    settings: {
-      budgetCents: num(st.budgetCents, 6000),
-      persons: num(st.persons, 2),
-      meals: num(st.meals, 7),
-      diet,
-      favoriteStores: favorites as StoreId[],
-      plz: typeof st.plz === "string" && /^\d{5}$/.test(st.plz) ? st.plz : "10115",
-      mode: mode as ShoppingMode,
-    },
-    plan: s.plan,
-    checked: s.checked && typeof s.checked === "object" ? (s.checked as Record<string, true>) : {},
-    swapCursor: Array.isArray(s.swapCursor) && s.swapCursor.length === 7 ? s.swapCursor.map((n) => num(n, 0)) : Array(7).fill(0),
-    planSeed: num(s.planSeed, 0),
-  };
+export function parseStoredState(
+  raw: unknown,
+  knownRecipeIds: ReadonlySet<string>,
+  fallbackPlan: readonly string[],
+): AppState | null {
+  const parsed = StoredStateSchema.safeParse(raw);
+  if (!parsed.success) return null;
+  const s = parsed.data;
+  const mode: ShoppingMode = s.settings.mode === "alle" || s.settings.favoriteStores.includes(s.settings.mode) ? s.settings.mode : "alle";
+  const plan = s.plan.map((id, i) => (knownRecipeIds.has(id) ? id : fallbackPlan[i]));
+  const base: AppState = { ...s, settings: { ...s.settings, mode }, plan };
   // Grenzen über den Reducer erzwingen
   return reducer(base, { type: "updateSettings", patch: {} });
 }

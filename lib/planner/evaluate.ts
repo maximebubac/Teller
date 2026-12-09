@@ -74,6 +74,14 @@ export interface MissingItem {
   recipeIds: string[];
 }
 
+/** Zutat ohne Preis-Zuordnung – muss trotzdem eingekauft werden */
+export interface ExtraItem {
+  key: string;
+  name: string;
+  amountText: string;
+  recipeIds: string[];
+}
+
 export interface PlanEvaluation {
   /** Genutzte Läden in Routen-Reihenfolge */
   stores: StoreId[];
@@ -83,6 +91,8 @@ export interface PlanEvaluation {
   savedCents: number;
   items: ListItem[];
   missing: MissingItem[];
+  /** Zutaten ohne Preis (noch keinem Produkt zugeordnet) */
+  extras: ExtraItem[];
   estimated: boolean;
 }
 
@@ -107,6 +117,31 @@ export function aggregateNeeds(
     }
   }
   return needs;
+}
+
+function formatQty(value: number): string {
+  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(value);
+}
+
+/** Sammelt Zutaten ohne Produkt (und ohne Vorrat) – gleichnamige werden zusammengefasst. */
+export function collectExtras(recipes: readonly Recipe[], persons: number): ExtraItem[] {
+  const extras = new Map<string, ExtraItem & { sum: number | null; unit: string }>();
+  for (const recipe of recipes) {
+    const factor = scaleFactor(recipe, persons);
+    for (const ing of recipe.ingredients) {
+      if (ing.pantry || ing.productId) continue;
+      const key = `${ing.name.toLowerCase()}|${ing.unit}`;
+      const amount = ing.amountMax ?? ing.amount;
+      const entry = extras.get(key) ?? { key, name: ing.name, amountText: "", recipeIds: [], sum: 0, unit: ing.unit };
+      entry.sum = entry.sum === null || amount === null ? null : entry.sum + amount * factor;
+      if (!entry.recipeIds.includes(recipe.id)) entry.recipeIds.push(recipe.id);
+      extras.set(key, entry);
+    }
+  }
+  return [...extras.values()].map(({ sum, unit, ...e }) => ({
+    ...e,
+    amountText: sum === null || sum === 0 ? "" : [formatQty(sum), unit].filter(Boolean).join(" "),
+  }));
 }
 
 export function evaluateForStores(
@@ -166,6 +201,7 @@ export function evaluateForStores(
     savedCents: items.reduce((sum, i) => sum + i.savedCents, 0),
     items,
     missing,
+    extras: collectExtras(recipes, persons),
     estimated: items.some((i) => i.estimated),
   };
 }
@@ -228,6 +264,8 @@ export interface IngredientPrice {
   estimated: boolean;
   pantry: boolean;
   unavailable: boolean;
+  /** Noch keinem Produkt zugeordnet – kein Preis */
+  unmatched: boolean;
 }
 
 export interface RecipePricing {
@@ -239,6 +277,8 @@ export interface RecipePricing {
   offerCount: number;
   estimated: boolean;
   missingCount: number;
+  /** Zutaten ohne Preis – Gesamtpreis ist dann eine Untergrenze */
+  unmatchedCount: number;
   ingredients: IngredientPrice[];
 }
 
@@ -251,21 +291,25 @@ export function priceRecipe(
 ): RecipePricing {
   const factor = scaleFactor(recipe, persons);
   const ingredients: IngredientPrice[] = recipe.ingredients.map((ing) => {
-    if (ing.pantry || !ing.productId) {
-      return { cents: null, isOffer: false, estimated: false, pantry: true, unavailable: false };
+    if (ing.pantry) {
+      return { cents: null, isOffer: false, estimated: false, pantry: true, unavailable: false, unmatched: false };
+    }
+    if (!ing.productId) {
+      return { cents: null, isOffer: false, estimated: false, pantry: false, unavailable: false, unmatched: true };
     }
     const product = products.get(ing.productId);
     const choice = product ? cheapestIn(product, stores) : null;
     if (!product || !choice) {
-      return { cents: null, isOffer: false, estimated: false, pantry: false, unavailable: true };
+      return { cents: null, isOffer: false, estimated: false, pantry: false, unavailable: true, unmatched: false };
     }
     return {
       cents: Math.round(((ing.baseQty * factor) / product.pack.amount) * choice.packCents),
       store: choice.store,
       isOffer: choice.isOffer,
-      estimated: choice.estimated,
+      estimated: choice.estimated || Boolean(ing.qtyEstimated),
       pantry: false,
       unavailable: false,
+      unmatched: false,
     };
   });
 
@@ -279,11 +323,17 @@ export function priceRecipe(
     offerCount,
     estimated: ingredients.some((i) => i.estimated),
     missingCount: ingredients.filter((i) => i.unavailable).length,
+    unmatchedCount: ingredients.filter((i) => i.unmatched).length,
     ingredients,
   };
 }
 
 /** Kosten für Vergleiche (Tauschen, Ernährung): Rezepte mit fehlenden Zutaten landen hinten. */
 export function comparableCost(pricing: RecipePricing, config: PlannerConfig = plannerConfig): number {
-  return pricing.totalCents + pricing.missingCount * config.missingItemPenaltyCents;
+  return pricing.totalCents + (pricing.missingCount + pricing.unmatchedCount) * config.missingItemPenaltyCents;
+}
+
+/** Preis ist unsicher (geschätzt, fehlende Artikel oder Zutaten ohne Preis) → „≈“ anzeigen */
+export function isApproximate(pricing: RecipePricing): boolean {
+  return pricing.estimated || pricing.missingCount > 0 || pricing.unmatchedCount > 0;
 }

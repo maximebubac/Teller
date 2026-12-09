@@ -3,6 +3,11 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import { TellerProvider } from "@/components/teller-provider";
 import { TabBar } from "@/components/tab-bar";
+import { getDb } from "@/lib/db/client";
+import { listRecipes } from "@/lib/db/recipes-repo";
+
+// Rezepte kommen aus der lokalen Datenbank – bei jedem Aufruf frisch, nicht beim Build.
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Teller",
@@ -20,11 +25,12 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const recipes = await listRecipes(await getDb());
   return (
     <html lang="de">
       <body>
-        <TellerProvider>
+        <TellerProvider recipes={recipes}>
           <div className="mx-auto min-h-dvh w-full max-w-[480px]">{children}</div>
           <TabBar />
         </TellerProvider>

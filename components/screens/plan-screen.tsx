@@ -5,10 +5,10 @@ import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownRight, SlidersHorizontal } from "lucide-react";
 import { DAY_SHORT, weekLabel } from "@/lib/core/dates";
 import { formatEuro, formatEuroCompact } from "@/lib/core/format";
-import { RECIPES, RECIPE_BY_ID } from "@/lib/mock/recipes";
 import { cheapenPlan, shufflePlan } from "@/lib/planner/swap";
 import { ModeChips, modeDescription } from "../mode-chips";
 import { useTeller } from "../teller-provider";
+import { isApproximate } from "@/lib/planner/evaluate";
 import { AnimatedEuro } from "../ui/animated-euro";
 import { OfferTag } from "../ui/badges";
 import { BudgetRing } from "../ui/budget-ring";
@@ -20,20 +20,20 @@ import { PillButton } from "../ui/pill-button";
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.2 } };
 
 export function PlanScreen() {
-  const { state, dispatch, now, days, evaluation, totalOf } = useTeller();
+  const { state, dispatch, now, days, evaluation, totalOf, recipes, recipeById, preferences } = useTeller();
   const { settings } = state;
   const deficit = evaluation.totalCents - settings.budgetCents;
 
   const replan = () => {
     // TODO(Etappe 4): Optimierer statt Zufallsplan (Budget, Angebote, geteilte Zutaten).
-    const shuffled = shufflePlan(RECIPES, settings.diet, 7, state.planSeed + 1).map((r) => r.id);
+    const shuffled = shufflePlan(recipes, preferences, 7, state.planSeed + 1).map((r) => r.id);
     if (shuffled.length === 7) dispatch({ type: "setPlan", plan: shuffled, reseed: true });
   };
 
   const cheapen = () => {
-    const full = state.plan.map((id) => RECIPE_BY_ID.get(id)!);
+    const full = state.plan.map((id) => recipeById.get(id) ?? days[0].recipe);
     const active = full.slice(0, settings.meals);
-    const cheaper = cheapenPlan(active, RECIPES, settings.diet, settings.budgetCents, totalOf);
+    const cheaper = cheapenPlan(active, recipes, preferences, settings.budgetCents, totalOf);
     dispatch({ type: "setPlan", plan: [...cheaper, ...full.slice(settings.meals)].map((r) => r.id) });
   };
 
@@ -119,7 +119,7 @@ export function PlanScreen() {
                 </AnimatePresence>
                 <AnimatedEuro
                   cents={pricing.totalCents}
-                  approx={pricing.estimated || pricing.missingCount > 0}
+                  approx={isApproximate(pricing)}
                   className="shrink-0 text-right text-[16px] text-ink-2"
                 />
               </Link>

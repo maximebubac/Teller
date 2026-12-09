@@ -2,13 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, Plus, X } from "lucide-react";
 import { LIMITS } from "@/lib/app/state";
 import { formatEuroCompact } from "@/lib/core/format";
 import { STORE_IDS, STORE_LABEL } from "@/lib/core/stores";
-import { RECIPES, RECIPE_BY_ID } from "@/lib/mock/recipes";
 import { comparableCost } from "@/lib/planner/evaluate";
-import { enforceDiet, type DietPreference } from "@/lib/planner/swap";
+import { enforcePreferences, type DietPreference, type Preferences } from "@/lib/planner/swap";
 import { ModeChips } from "../mode-chips";
 import { useTeller } from "../teller-provider";
 import { Card } from "../ui/card";
@@ -18,19 +17,35 @@ import { Stepper } from "../ui/stepper";
 
 /**
  * Einstellungen (zugleich Onboarding-Inhalte).
- * TODO(Etappe 2): geführtes Erst-Onboarding in Schritten und Ausschlüsse („ohne Pilze“).
+ * TODO(Etappe 7): geführtes Erst-Onboarding in Schritten.
  */
 export function SettingsScreen() {
   const router = useRouter();
-  const { state, dispatch, priceOf } = useTeller();
+  const { state, dispatch, priceOf, recipes, recipeById, preferences } = useTeller();
   const { settings } = state;
   const [plz, setPlz] = useState(settings.plz);
+  const [exclusion, setExclusion] = useState("");
+
+  /** Plan an neue Vorlieben anpassen: unpassende Tage durch den günstigsten passenden Kandidaten ersetzen. */
+  const applyPreferences = (prefs: Preferences) => {
+    const plan = state.plan.flatMap((id) => recipeById.get(id) ?? []);
+    if (plan.length !== state.plan.length) return;
+    const adjusted = enforcePreferences(plan, recipes, prefs, (r) => comparableCost(priceOf(r)));
+    dispatch({ type: "setPlan", plan: adjusted.map((r) => r.id) });
+  };
 
   const setDiet = (diet: DietPreference) => {
-    const plan = state.plan.map((id) => RECIPE_BY_ID.get(id)!);
-    const adjusted = enforceDiet(plan, RECIPES, diet, (r) => comparableCost(priceOf(r)));
     dispatch({ type: "updateSettings", patch: { diet } });
-    dispatch({ type: "setPlan", plan: adjusted.map((r) => r.id) });
+    applyPreferences({ ...preferences, diet });
+  };
+
+  const addExclusion = (e: React.FormEvent) => {
+    e.preventDefault();
+    const word = exclusion.trim();
+    if (word.length < 2) return;
+    dispatch({ type: "addExclusion", word });
+    setExclusion("");
+    applyPreferences({ ...preferences, exclusions: [...preferences.exclusions, word] });
   };
 
   const row = "flex min-h-[64px] items-center justify-between gap-4 px-5 py-3";
@@ -93,6 +108,47 @@ export function SettingsScreen() {
           { value: "vegan", label: "Vegan" },
         ]}
       />
+
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Ohne diese Zutaten</h2>
+      <form onSubmit={addExclusion} className="flex items-center gap-2 rounded-[18px] bg-card py-1.5 pr-1.5 pl-5">
+        <label htmlFor="exclusion" className="sr-only">
+          Zutat ausschließen
+        </label>
+        <input
+          id="exclusion"
+          value={exclusion}
+          maxLength={40}
+          onChange={(e) => setExclusion(e.target.value)}
+          placeholder="z. B. Pilze, Koriander"
+          className="min-w-0 flex-1 bg-transparent py-2.5 text-[17px] placeholder:text-ink-3 focus:outline-none"
+        />
+        <button
+          type="submit"
+          aria-label="Zutat ausschließen"
+          disabled={exclusion.trim().length < 2 || settings.exclusions.length >= 20}
+          className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-line text-ink transition hover:bg-raised disabled:opacity-40"
+        >
+          <Plus size={18} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </form>
+      {settings.exclusions.length > 0 && (
+        <ul className="mt-3 flex flex-wrap gap-2" aria-label="Ausgeschlossene Zutaten">
+          {settings.exclusions.map((word) => (
+            <li key={word}>
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "removeExclusion", word })}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full bg-card pr-3 pl-4 text-[15px] transition-colors hover:bg-line"
+                aria-label={`${word} wieder erlauben`}
+              >
+                ohne {word}
+                <X size={14} strokeWidth={1.8} className="text-ink-3" aria-hidden="true" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="mt-2.5 px-1 text-[13px] text-ink-3">Passende Gerichte im Plan werden automatisch ersetzt.</p>
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Lieblingsläden</h2>
       <div className="flex flex-wrap gap-2.5" role="group" aria-label="Lieblingsläden">

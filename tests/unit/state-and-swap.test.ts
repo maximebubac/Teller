@@ -3,7 +3,7 @@ import { createInitialState, parseStoredState, reducer } from "@/lib/app/state";
 import { PRODUCT_BY_ID } from "@/lib/mock/products";
 import { DEFAULT_PLAN, RECIPES, RECIPE_BY_ID } from "@/lib/mock/recipes";
 import { evaluatePlan } from "@/lib/planner/evaluate";
-import { cheapenPlan, enforceDiet, matchesDiet, shufflePlan, swapCandidates } from "@/lib/planner/swap";
+import { cheapenPlan, enforcePreferences, excludedIngredient, matchesDiet, shufflePlan, swapCandidates } from "@/lib/planner/swap";
 import { detectRecipeSource } from "@/lib/recipes/detect-source";
 
 const ids = new Set(RECIPES.map((r) => r.id));
@@ -30,16 +30,35 @@ describe("Zustand", () => {
   });
 
   it("verwirft kaputten Speicherinhalt und übernimmt gültigen", () => {
-    expect(parseStoredState(null, ids)).toBeNull();
-    expect(parseStoredState({ version: 1, plan: ["gibt-es-nicht"] }, ids)).toBeNull();
+    expect(parseStoredState(null, ids, DEFAULT_PLAN)).toBeNull();
+    expect(parseStoredState({ version: 1, plan: ["gibt-es-nicht"] }, ids, DEFAULT_PLAN)).toBeNull();
     const valid = JSON.parse(JSON.stringify(createInitialState(DEFAULT_PLAN)));
-    expect(parseStoredState(valid, ids)).toEqual(createInitialState(DEFAULT_PLAN));
+    expect(parseStoredState(valid, ids, DEFAULT_PLAN)).toEqual(createInitialState(DEFAULT_PLAN));
+  });
+
+  it("ersetzt gelöschte Rezepte im Plan und repariert einzelne Felder", () => {
+    const stored = JSON.parse(JSON.stringify(createInitialState(DEFAULT_PLAN)));
+    stored.plan[2] = "geloeschtes-rezept";
+    stored.settings.diet = "fleischlos";
+    stored.settings.plz = "abc";
+    const parsed = parseStoredState(stored, ids, DEFAULT_PLAN)!;
+    expect(parsed.plan[2]).toBe(DEFAULT_PLAN[2]);
+    expect(parsed.settings.diet).toBe("alles");
+    expect(parsed.settings.plz).toBe("10115");
+  });
+
+  it("verwaltet Ausschlüsse ohne Doppelte", () => {
+    let s = reducer(createInitialState(DEFAULT_PLAN), { type: "addExclusion", word: " Pilze " });
+    s = reducer(s, { type: "addExclusion", word: "pilze" });
+    s = reducer(s, { type: "addExclusion", word: "x" });
+    expect(s.settings.exclusions).toEqual(["Pilze"]);
+    expect(reducer(s, { type: "removeExclusion", word: "Pilze" }).settings.exclusions).toEqual([]);
   });
 });
 
 describe("Tauschen und Neu planen (vorläufig)", () => {
   it("schlägt nur Rezepte außerhalb des Plans mit anderer Gerichtsart als die Nachbarn vor", () => {
-    const candidates = swapCandidates(RECIPES, plan, 3, "alles"); // Do, Nachbarn: Bowl, Fisch
+    const candidates = swapCandidates(RECIPES, plan, 3, { diet: "alles", exclusions: [] }); // Do, Nachbarn: Bowl, Fisch
     expect(candidates.length).toBeGreaterThan(0);
     for (const c of candidates) {
       expect(DEFAULT_PLAN).not.toContain(c.id);
@@ -49,15 +68,25 @@ describe("Tauschen und Neu planen (vorläufig)", () => {
 
   it("plant ohne Duplikate und ohne gleiche Gerichtsart an Folgetagen", () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const week = shufflePlan(RECIPES, "alles", 7, seed);
+      const week = shufflePlan(RECIPES, { diet: "alles", exclusions: [] }, 7, seed);
       expect(new Set(week.map((r) => r.id)).size).toBe(7);
       week.slice(1).forEach((r, i) => expect(r.kind).not.toBe(week[i].kind));
     }
   });
 
   it("ersetzt bei veganer Ernährung alle nicht-veganen Rezepte", () => {
-    const vegan = enforceDiet(plan, RECIPES, "vegan", () => 0);
+    const vegan = enforcePreferences(plan, RECIPES, { diet: "vegan", exclusions: [] }, () => 0);
     expect(vegan.every((r) => matchesDiet(r, "vegan"))).toBe(true);
+  });
+
+  it("respektiert Ausschlüsse", () => {
+    const bowl = RECIPE_BY_ID.get("teriyaki-bowl")!;
+    expect(excludedIngredient(bowl, ["Brokkoli"])).toBe("Brokkoli");
+    expect(excludedIngredient(RECIPE_BY_ID.get("shakshuka")!, ["Ei"])).toBe("Eier");
+    expect(excludedIngredient(RECIPE_BY_ID.get("tomatensuppe")!, ["Ei"])).toBeNull(); // kein Treffer in „Speise…“
+    expect(excludedIngredient(bowl, ["karotte"])).toBe("Karotten");
+    const noBroccoli = enforcePreferences(plan, RECIPES, { diet: "alles", exclusions: ["brokkoli"] }, () => 0);
+    expect(noBroccoli.every((r) => excludedIngredient(r, ["brokkoli"]) === null)).toBe(true);
   });
 
   it("macht den Plan günstiger, bis das Budget reicht", () => {
@@ -65,7 +94,7 @@ describe("Tauschen und Neu planen (vorläufig)", () => {
       evaluatePlan(p, 2, "edeka", ["edeka"], PRODUCT_BY_ID).totalCents;
     const before = totalOf(plan);
     const budget = before - 1000;
-    const after = cheapenPlan(plan, RECIPES, "alles", budget, totalOf);
+    const after = cheapenPlan(plan, RECIPES, { diet: "alles", exclusions: [] }, budget, totalOf);
     expect(totalOf(after)).toBeLessThan(before);
     expect(totalOf(after)).toBeLessThanOrEqual(budget);
   });

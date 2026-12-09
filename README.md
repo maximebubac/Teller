@@ -21,6 +21,28 @@ Dann im Browser <http://localhost:3000> öffnen (am besten in der Handy-Ansicht 
 | `npm run test` | Logik-Tests (Vitest) |
 | `npm run lint` | Code-Prüfung (ESLint) |
 | `npm run build` | Produktions-Build |
+| `npm run check:import` | Rezept-Import gegen 10 echte Rezeptseiten testen (braucht Internet) |
+| `npm run check:import -- <link>` | einen eigenen Link testen |
+| `npm run check:import -- --fixtures` | dasselbe offline mit den Testseiten |
+| `npm run db:generate` | nach Änderungen an `lib/db/schema.ts` eine neue Migration erzeugen |
+
+## Rezepte importieren
+
+Im Tab **Entdecken** einen Link zu einer Rezeptseite einfügen und **Import** tippen. Teller liest die Seite
+einmal ab, übernimmt Titel, Bild-Link, Portionen, Zeit, Zutaten und Schritte und rechnet die Zutaten auf
+Produkte und Preise um. Das Bild wird nur verlinkt, nie kopiert; „Original öffnen“ führt immer zur Quelle.
+
+- Funktioniert bei Seiten mit Rezept-Auszeichnung (schema.org, fast alle großen Rezeptseiten und Blogs).
+- Fehlen Zutaten oder Schritte, wird das Rezept als **unvollständig** gespeichert und nicht automatisch eingeplant.
+- Zutaten ohne passendes Produkt erscheinen als „ohne Preis“ und auf der Einkaufsliste unter „Ohne Preis“.
+- Salz, Öl, Gewürze usw. gelten als Vorrat und werden nicht eingekauft.
+- TikTok- und Instagram-Links kommen in Etappe 5.
+
+## Daten
+
+Rezepte liegen in einer SQLite-Datei unter `data/teller.db`. Sie entsteht beim ersten Start von selbst und
+wird mit den Beispielrezepten gefüllt. Zum Zurücksetzen die Datei löschen. Ein anderer Ort lässt sich mit
+`DATABASE_URL=file:pfad/zur/datei.db` festlegen. Einstellungen und Wochenplan speichert der Browser.
 
 ## Aufbau
 
@@ -30,13 +52,21 @@ components/       UI-Bausteine (ui/) und Screens (screens/)
 lib/core          Typen, Läden, Formatierung (Cent → „62,40 €“), Datum
 lib/planner       Preis-Auswertung je Einkaufsmodus, Tauschen, Konfiguration
 lib/offers        Angebots-Schema, Provider-Interface, MockProvider
-lib/recipes       Link-Erkennung (später: JSON-LD-Import, oEmbed)
-lib/mock          Beispiel-Produkte, -Preise und -Rezepte (Etappe 1)
-tests/unit        Vitest
-docs/etappe-1     Screenshots
+lib/recipes       Import: Extraktion (JSON-LD, Microdata, OpenGraph), Zutaten-Parser, Zuordnung zu Produkten
+lib/db            Datenbank (Drizzle + SQLite): Schema, Migrationen, Rezept-Speicher
+lib/net           Sicherer Seitenabruf (keine internen Adressen, Zeit- und Größenlimit), Rate-Limit
+app/api           Import- und Lösch-Schnittstelle für Rezepte
+lib/mock          Beispiel-Produkte, -Preise und -Rezepte
+scripts           check-import (Live-Test des Imports)
+tests/unit        Vitest; tests/fixtures: nachgebaute Rezeptseiten
+docs/etappe-*     Screenshots
 ```
 
 ## Stand
 
 Etappe 1: alle Screens mit Mock-Daten. Die Laden-Chips rechnen Budget, Ersparnis, Rezeptpreise und
 Einkaufsliste echt neu (günstigste Kombination aus max. 2 Läden bzw. genau ein Laden).
+
+Etappe 2: Datenbank und Rezept-Import per Link inkl. Zutaten-Parser (Mengen, Brüche, Spannen, Einheiten,
+Synonyme, Vorrat), „Meine Rezepte“, Löschen importierter Rezepte und Ausschlüsse („ohne Pilze“) in den
+Einstellungen.

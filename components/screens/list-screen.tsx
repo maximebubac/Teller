@@ -5,7 +5,6 @@ import { ArrowRight, Check } from "lucide-react";
 import { AISLES, AISLE_LABEL } from "@/lib/core/types";
 import { STORE_LABEL } from "@/lib/core/stores";
 import { formatEuro } from "@/lib/core/format";
-import { RECIPE_BY_ID } from "@/lib/mock/recipes";
 import type { ListItem } from "@/lib/planner/evaluate";
 import { useTeller } from "../teller-provider";
 import { AnimatedEuro } from "../ui/animated-euro";
@@ -19,10 +18,12 @@ interface Group {
 }
 
 export function ListScreen() {
-  const { state, dispatch, evaluation } = useTeller();
+  const { state, dispatch, evaluation, recipeById } = useTeller();
   const { mode } = state.settings;
-  const { items, stores, missing } = evaluation;
-  const done = items.filter((i) => state.checked[i.productId]).length;
+  const { items, stores, missing, extras } = evaluation;
+  const done =
+    items.filter((i) => state.checked[i.productId]).length + extras.filter((e) => state.checked[`extra:${e.key}`]).length;
+  const total = items.length + extras.length;
 
   // „Alle“: nach Laden in Routen-Reihenfolge. Ein Laden: nach Gängen im Markt.
   const groups: Group[] =
@@ -34,7 +35,7 @@ export function ListScreen() {
 
   return (
     <main className="px-5 pb-tabbar">
-      <PageHeader label={`${done} von ${items.length} erledigt`} title="Einkaufsliste" />
+      <PageHeader label={`${done} von ${total} erledigt`} title="Einkaufsliste" />
 
       <Card className="flex items-center justify-between gap-4 p-5">
         <div className="min-w-0">
@@ -80,7 +81,12 @@ export function ListScreen() {
             {group.items.map((item) => (
               <ChecklistRow
                 key={item.productId}
-                item={item}
+                item={{
+                  name: item.name,
+                  quantityLabel: item.quantityLabel,
+                  priceText: `${item.estimated ? "≈ " : ""}${formatEuro(item.totalCents)}`,
+                  animationKey: `${item.store}-${item.totalCents}`,
+                }}
                 checked={Boolean(state.checked[item.productId])}
                 onToggle={() => dispatch({ type: "toggleChecked", productId: item.productId })}
               />
@@ -97,10 +103,34 @@ export function ListScreen() {
               <li key={m.productId} className="px-5 py-3.5">
                 <p className="text-[16px]">{m.name}</p>
                 <p className="text-[13px] text-ink-3">
-                  Für {m.recipeIds.map((id) => RECIPE_BY_ID.get(id)?.shortTitle ?? id).join(", ")} · in diesem Modus
+                  Für {m.recipeIds.map((id) => recipeById.get(id)?.shortTitle ?? id).join(", ")} · in diesem Modus
                   nicht im Sortiment
                 </p>
               </li>
+            ))}
+          </ListCard>
+        </section>
+      )}
+
+      {extras.length > 0 && (
+        <section className="mt-7">
+          <div className="mb-2.5 flex items-baseline justify-between px-1">
+            <h2 className="label-caps font-semibold text-ink-2">Ohne Preis</h2>
+            <span className="text-[13px] text-ink-3">noch keinem Produkt zugeordnet</span>
+          </div>
+          <ListCard>
+            {extras.map((extra) => (
+              <ChecklistRow
+                key={extra.key}
+                item={{
+                  name: extra.name,
+                  quantityLabel: extra.amountText,
+                  priceText: "–",
+                  subtitle: `Für ${extra.recipeIds.map((id) => recipeById.get(id)?.shortTitle ?? id).join(", ")}`,
+                }}
+                checked={Boolean(state.checked[`extra:${extra.key}`])}
+                onToggle={() => dispatch({ type: "toggleChecked", productId: `extra:${extra.key}` })}
+              />
             ))}
           </ListCard>
         </section>
@@ -119,7 +149,16 @@ export function ListScreen() {
   );
 }
 
-function ChecklistRow({ item, checked, onToggle }: { item: ListItem; checked: boolean; onToggle: () => void }) {
+interface RowContent {
+  name: string;
+  quantityLabel: string;
+  priceText: string;
+  subtitle?: string;
+  /** Wechselt der Wert, blendet der Preis weich über */
+  animationKey?: string;
+}
+
+function ChecklistRow({ item, checked, onToggle }: { item: RowContent; checked: boolean; onToggle: () => void }) {
   return (
     <li>
       <button
@@ -138,21 +177,23 @@ function ChecklistRow({ item, checked, onToggle }: { item: ListItem; checked: bo
           <Check size={15} strokeWidth={checked ? 3 : 2.2} />
         </span>
         <span
-          className={`flex min-w-0 flex-1 items-center gap-3 transition-opacity duration-200 ${checked ? "opacity-40" : ""}`}
+          className={`flex min-w-0 flex-1 items-center gap-3 py-2 transition-opacity duration-200 ${checked ? "opacity-40" : ""}`}
         >
-          <span className="min-w-0 flex-1 truncate text-[17px]">{item.name}</span>
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-[17px]">{item.name}</span>
+            {item.subtitle && <span className="block truncate text-[13px] text-ink-3">{item.subtitle}</span>}
+          </span>
           <span className="shrink-0 text-[14px] text-ink-2">{item.quantityLabel}</span>
           <span className="w-[66px] shrink-0 text-right text-[16px] font-semibold tabular-nums">
             <AnimatePresence mode="wait" initial={false}>
               <motion.span
-                key={`${item.store}-${item.totalCents}`}
+                key={item.animationKey ?? item.priceText}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
               >
-                {item.estimated ? "≈ " : ""}
-                {formatEuro(item.totalCents)}
+                {item.priceText}
               </motion.span>
             </AnimatePresence>
           </span>
