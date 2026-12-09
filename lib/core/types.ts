@@ -60,9 +60,20 @@ export interface Ingredient {
   baseQty: number;
   /** Basis-Vorrat (Salz, Öl, Gewürze) – wird nicht eingekauft */
   pantry?: boolean;
+  /** Obere Menge bei Spannen („2–3 Zehen“) */
+  amountMax?: number | null;
+  /** Zusatz wie „fein gehackt“ */
+  note?: string;
+  /** Originalzeile aus der Quelle (bei importierten Rezepten) */
+  raw?: string;
+  /** Sicherheit der Produkt-Zuordnung 0…1 */
+  matchConfidence?: number;
+  /** Menge war nicht angegeben oder nicht umrechenbar und wurde geschätzt */
+  qtyEstimated?: boolean;
 }
 
 export type Diet = "vegetarisch" | "vegan";
+export type RecipeStatus = "vollstaendig" | "unvollstaendig";
 export type RecipeSourceKind = "web" | "tiktok" | "instagram";
 
 export interface Recipe {
@@ -86,6 +97,12 @@ export interface Recipe {
   };
   /** Gedämpfte Vorschaufarbe, solange kein Thumbnail geladen ist */
   tint?: string;
+  /** Bild-URL der Quelle – wird nur verlinkt, nie kopiert */
+  imageUrl?: string;
+  /** Importiert (true) oder mitgeliefertes Beispielrezept */
+  imported?: boolean;
+  /** „unvollständig“, wenn Zutaten oder Schritte fehlen */
+  status?: RecipeStatus;
   viral?: boolean;
   ingredients: Ingredient[];
   steps: string[];
