@@ -1,0 +1,92 @@
+import type { StoreId } from "./stores";
+
+/** Basiseinheit, in der Mengen intern gerechnet werden. */
+export type BaseUnit = "g" | "ml" | "stk";
+
+/** Gänge im Markt – Reihenfolge entspricht einem typischen Laufweg. */
+export const AISLES = [
+  { id: "obst-gemuese", label: "Obst & Gemüse" },
+  { id: "brot", label: "Brot & Backwaren" },
+  { id: "kuehlregal", label: "Kühlregal" },
+  { id: "fleisch-fisch", label: "Fleisch & Fisch" },
+  { id: "trockenware", label: "Trockenware" },
+  { id: "konserven", label: "Konserven" },
+  { id: "saucen-gewuerze", label: "Saucen & Gewürze" },
+  { id: "tiefkuehl", label: "Tiefkühl" },
+] as const;
+export type AisleId = (typeof AISLES)[number]["id"];
+
+export const AISLE_ORDER: Record<AisleId, number> = Object.fromEntries(
+  AISLES.map((a, i) => [a.id, i]),
+) as Record<AisleId, number>;
+
+export const AISLE_LABEL: Record<AisleId, string> = Object.fromEntries(
+  AISLES.map((a) => [a.id, a.label]),
+) as Record<AisleId, string>;
+
+export interface StorePrice {
+  /** Normalpreis pro Packung in Cent. */
+  regularCents: number;
+  /** Aktueller Angebotspreis pro Packung in Cent, falls vorhanden. */
+  offerCents?: number;
+  /** true = Preis ist geschätzt (kein gesehener Laden- oder Angebotspreis). */
+  estimated?: boolean;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  aisle: AisleId;
+  pack: {
+    amount: number;
+    unit: BaseUnit;
+    /** z. B. „1 kg“, „400 g“, „1 Stück“ */
+    label: string;
+    /** Zählwort für Mehrfach-Packungen, z. B. ["Dose", "Dosen"] */
+    noun?: readonly [string, string];
+  };
+  prices: Partial<Record<StoreId, StorePrice>>;
+}
+
+export interface Ingredient {
+  /** Angezeigte Menge (null = „nach Geschmack“) */
+  amount: number | null;
+  /** Angezeigte Einheit, z. B. „g“, „EL“, „“ */
+  unit: string;
+  name: string;
+  /** Verknüpftes Produkt; fehlt bei Basis-Vorrat */
+  productId?: string;
+  /** Benötigte Menge in der Basiseinheit des Produkts */
+  baseQty: number;
+  /** Basis-Vorrat (Salz, Öl, Gewürze) – wird nicht eingekauft */
+  pantry?: boolean;
+}
+
+export type Diet = "vegetarisch" | "vegan";
+export type RecipeSourceKind = "web" | "tiktok" | "instagram";
+
+export interface Recipe {
+  id: string;
+  title: string;
+  /** Kurzform für enge Stellen, z. B. „Teriyaki-Bowl“ */
+  shortTitle: string;
+  minutes: number;
+  servings: number;
+  diet: Diet[];
+  /** Grobe Gerichtsart für Abwechslung (nicht 2× Pasta hintereinander) */
+  kind: string;
+  source: {
+    kind: RecipeSourceKind;
+    name: string;
+    url: string;
+    creator?: string;
+    views?: number;
+    /** Ersatztext statt Aufrufen, z. B. „Top bewertet“ */
+    badge?: string;
+  };
+  /** Gedämpfte Vorschaufarbe, solange kein Thumbnail geladen ist */
+  tint?: string;
+  viral?: boolean;
+  ingredients: Ingredient[];
+  steps: string[];
+}

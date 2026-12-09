@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Teller
 
-## Getting Started
+Essensplaner für die Woche – nach Budget, Rezepten aus dem Internet und den Wochenangeboten der Supermärkte.
 
-First, run the development server:
+## Starten
+
+Voraussetzung: [Node.js](https://nodejs.org) ab Version 22.
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Dann im Browser <http://localhost:3000> öffnen (am besten in der Handy-Ansicht der Entwicklertools, 390 × 844).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Befehle
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Befehl | Zweck |
+| --- | --- |
+| `npm run dev` | Entwicklungsserver |
+| `npm run test` | Logik-Tests (Vitest) |
+| `npm run lint` | Code-Prüfung (ESLint) |
+| `npm run build` | Produktions-Build |
 
-## Learn More
+## Aufbau
 
-To learn more about Next.js, take a look at the following resources:
+```
+app/              Routen: plan, angebote, entdecken, liste, rezepte/[id], onboarding
+components/       UI-Bausteine (ui/) und Screens (screens/)
+lib/core          Typen, Läden, Formatierung (Cent → „62,40 €“), Datum
+lib/planner       Preis-Auswertung je Einkaufsmodus, Tauschen, Konfiguration
+lib/offers        Angebots-Schema, Provider-Interface, MockProvider
+lib/recipes       Link-Erkennung (später: JSON-LD-Import, oEmbed)
+lib/mock          Beispiel-Produkte, -Preise und -Rezepte (Etappe 1)
+tests/unit        Vitest
+docs/etappe-1     Screenshots
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Stand
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Etappe 1: alle Screens mit Mock-Daten. Die Laden-Chips rechnen Budget, Ersparnis, Rezeptpreise und
+Einkaufsliste echt neu (günstigste Kombination aus max. 2 Läden bzw. genau ein Laden).
