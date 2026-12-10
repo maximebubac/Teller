@@ -17,6 +17,8 @@ export interface Settings {
   exclusions: string[];
   /** Budget ausschöpfen (auch Fleisch und Teureres) oder möglichst sparen */
   budgetUse: BudgetUse;
+  /** Zusätzliche Portionen je Abendessen, die am nächsten Tag als Mittagessen mitgenommen werden */
+  lunchPortions: number;
   /** Link zur Angebots- bzw. Prospektseite des eigenen Markts je Kette (für „Angebote übernehmen“) */
   offerLinks: Partial<Record<StoreId, string>>;
 }
@@ -64,6 +66,7 @@ export function createInitialState(plan: string[]): AppState {
       mode: "alle",
       exclusions: [],
       budgetUse: "ausschoepfen",
+      lunchPortions: 0,
       offerLinks: {},
     },
     plan: [...plan],
@@ -105,7 +108,13 @@ export const LIMITS = {
   budgetCents: { min: 1000, max: 50_000, step: 500 },
   persons: { min: 1, max: 8 },
   meals: { min: 1, max: 7 },
+  lunchPortions: { min: 0, max: 8 },
 } as const;
+
+/** So viele Portionen werden je Abendessen gekocht (Personen + Reste fürs Mittagessen). */
+export function cookingPortions(settings: Pick<Settings, "persons" | "lunchPortions">): number {
+  return settings.persons + settings.lunchPortions;
+}
 
 /** Nur https-Links bis 500 Zeichen; liefert die bereinigte Adresse oder null. */
 export function cleanOfferLink(value: string | undefined): string | null {
@@ -131,6 +140,7 @@ export function reducer(state: AppState, action: Action): AppState {
       next.budgetCents = clamp(Math.round(next.budgetCents), LIMITS.budgetCents.min, LIMITS.budgetCents.max);
       next.persons = clamp(Math.round(next.persons), LIMITS.persons.min, LIMITS.persons.max);
       next.meals = clamp(Math.round(next.meals), LIMITS.meals.min, LIMITS.meals.max);
+      next.lunchPortions = clamp(Math.round(next.lunchPortions), LIMITS.lunchPortions.min, LIMITS.lunchPortions.max);
       return { ...state, settings: next };
     }
     case "toggleFavorite": {
@@ -234,6 +244,7 @@ const StoredStateSchema = z.object({
     mode: z.union([z.literal("alle"), z.enum(STORE_IDS)]).catch("alle"),
     exclusions: z.array(z.string().max(40)).max(20).catch([]),
     budgetUse: z.enum(["ausschoepfen", "sparen"]).catch("ausschoepfen"),
+    lunchPortions: z.number().catch(0),
     offerLinks: z
       .partialRecord(z.enum(STORE_IDS), z.string())
       .catch({})

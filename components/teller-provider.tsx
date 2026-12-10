@@ -3,7 +3,7 @@
 import { MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from "react";
-import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
+import { cookingPortions, createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
 import { rollStock } from "@/lib/app/stock";
 import { startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { Product, Recipe } from "@/lib/core/types";
@@ -100,6 +100,8 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
   }, [state, now]);
 
   const { settings } = state;
+  /** Gekocht wird für die Personen plus Reste fürs Mittagessen */
+  const portions = cookingPortions(settings);
 
   // Angebote gelten je PLZ: Server über Cookie informieren und neu laden, wenn sie abweicht.
   useEffect(() => {
@@ -128,24 +130,24 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
   const stock = useMemo(() => new Map(Object.entries(state.stock)), [state.stock]);
 
   const evaluation = useMemo(
-    () => evaluatePlan(recipes, settings.persons, settings.mode, settings.favoriteStores, productById, undefined, stock),
-    [recipes, settings.persons, settings.mode, settings.favoriteStores, productById, stock],
+    () => evaluatePlan(recipes, portions, settings.mode, settings.favoriteStores, productById, undefined, stock),
+    [recipes, portions, settings.mode, settings.favoriteStores, productById, stock],
   );
 
   const priceOf = useCallback(
-    (recipe: Recipe) => priceRecipe(recipe, settings.persons, evaluation.allowedStores, productById),
-    [settings.persons, evaluation.allowedStores, productById],
+    (recipe: Recipe) => priceRecipe(recipe, portions, evaluation.allowedStores, productById),
+    [portions, evaluation.allowedStores, productById],
   );
 
   const totalOf = useCallback(
     (plan: readonly Recipe[]) =>
-      evaluatePlan(plan, settings.persons, settings.mode, settings.favoriteStores, productById, undefined, stock).totalCents,
-    [settings.persons, settings.mode, settings.favoriteStores, productById, stock],
+      evaluatePlan(plan, portions, settings.mode, settings.favoriteStores, productById, undefined, stock).totalCents,
+    [portions, settings.mode, settings.favoriteStores, productById, stock],
   );
 
   const planContext = useMemo<PlanContext>(
     () => ({
-      persons: settings.persons,
+      persons: portions,
       mode: settings.mode,
       favoriteStores: settings.favoriteStores,
       products: productById,
@@ -154,7 +156,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
       stock,
       liked,
     }),
-    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse, stock, liked],
+    [portions, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse, stock, liked],
   );
 
   // Neue Woche → neuer Plan: nach Budget, Angeboten und Vorlieben, ohne die Gerichte der letzten zwei Wochen.

@@ -43,3 +43,20 @@ describe("Rezepte bewerten", () => {
     expect(withLiked.score).toBeLessThan(plain.score);
   });
 });
+
+describe("Reste fürs Mittagessen", () => {
+  it("kocht für Personen plus Mittagessen-Portionen und begrenzt die Eingabe", async () => {
+    const { cookingPortions } = await import("@/lib/app/state");
+    const { aggregateNeeds } = await import("@/lib/planner/evaluate");
+    let state = createInitialState(DEFAULT_PLAN);
+    expect(cookingPortions(state.settings)).toBe(2);
+    state = reducer(state, { type: "updateSettings", patch: { lunchPortions: 2 } });
+    expect(cookingPortions(state.settings)).toBe(4);
+    expect(reducer(state, { type: "updateSettings", patch: { lunchPortions: 99 } }).settings.lunchPortions).toBe(8);
+    expect(aggregateNeeds(plan, cookingPortions(state.settings)).get("haehnchen")?.qty).toBe(800);
+
+    const stored = JSON.parse(JSON.stringify(createInitialState(DEFAULT_PLAN)));
+    delete stored.settings.lunchPortions;
+    expect(parseStoredState(stored, new Set(DEFAULT_PLAN), DEFAULT_PLAN)?.settings.lunchPortions).toBe(0);
+  });
+});

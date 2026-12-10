@@ -28,7 +28,7 @@ export function PlanScreen() {
   const { settings } = state;
   const deficit = evaluation.totalCents - settings.budgetCents;
   // Gilt nur für die Einstellungen, unter denen gespart wurde
-  const settingsKey = `${settings.mode}|${settings.budgetCents}|${settings.persons}|${settings.meals}|${state.plan.join(",")}`;
+  const settingsKey = `${settings.mode}|${settings.budgetCents}|${settings.persons}|${settings.lunchPortions}|${settings.meals}|${state.plan.join(",")}`;
   const [overFor, setOverFor] = useState<string | null>(null);
   const stillOver = overFor === settingsKey;
 
@@ -59,7 +59,7 @@ export function PlanScreen() {
     commit(result.plan);
     // Die Suche endet im besten erreichbaren Plan – reicht es dann nicht, hilft erneutes Tippen nicht.
     if (scorePlan(result.plan, planContext).breakdown.overBudgetCents > 0) {
-      setOverFor(`${settings.mode}|${settings.budgetCents}|${settings.persons}|${settings.meals}|${planIds(result.plan)}`);
+      setOverFor(`${settings.mode}|${settings.budgetCents}|${settings.persons}|${settings.lunchPortions}|${settings.meals}|${planIds(result.plan)}`);
     }
   };
 
@@ -139,7 +139,9 @@ export function PlanScreen() {
             )}
           </AnimatePresence>
           <p className="mt-2.5 text-[13px] leading-snug text-ink-2">
-            {settings.persons} {settings.persons === 1 ? "Person" : "Personen"} · {settings.meals} Abendessen · {modeDescription(settings.mode)}
+            {settings.persons} {settings.persons === 1 ? "Person" : "Personen"} · {settings.meals} Abendessen
+            {settings.lunchPortions > 0 ? ` + ${settings.lunchPortions} Mittagessen-${settings.lunchPortions === 1 ? "Portion" : "Portionen"}` : ""} ·{" "}
+            {modeDescription(settings.mode)}
           </p>
         </div>
       </Card>

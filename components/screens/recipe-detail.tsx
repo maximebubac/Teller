@@ -11,7 +11,7 @@ import type { Ingredient, Recipe } from "@/lib/core/types";
 import { isApproximate, type IngredientPrice } from "@/lib/planner/evaluate";
 import { unitLabel } from "@/lib/recipes/units";
 import { enforcePreferences, rankSwapCandidates } from "@/lib/planner/optimizer";
-import type { Rating } from "@/lib/app/state";
+import { cookingPortions, type Rating } from "@/lib/app/state";
 import { DayPickerSheet } from "../day-picker-sheet";
 import { RecipeEditor } from "../recipe-editor";
 import { RecipeArt } from "../recipe-art";
@@ -56,7 +56,8 @@ export function RecipeDetail({
   const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const recipe = recipeById.get(initialRecipe.id) ?? initialRecipe;
-  const { persons, meals } = state.settings;
+  const { meals, lunchPortions } = state.settings;
+  const persons = cookingPortions(state.settings);
   const activePlan = state.plan.slice(0, meals);
   const dayIndex =
     dayParam !== null && activePlan[dayParam] === recipe.id ? dayParam : activePlan.indexOf(recipe.id);
@@ -176,6 +177,7 @@ export function RecipeDetail({
           {recipe.minutes > 0 && <span>{recipe.minutes} Min</span>}
           <span>
             {persons} {persons === 1 ? "Portion" : "Portionen"}
+            {lunchPortions > 0 && ` (${lunchPortions} fürs Mittagessen)`}
           </span>
           {recipe.ingredients.length > 0 && (
             <span className="font-semibold text-ink">

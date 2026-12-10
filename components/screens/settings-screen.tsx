@@ -29,7 +29,7 @@ export function SettingsScreen() {
   const [exclusion, setExclusion] = useState("");
   const install = useInstallState();
   // Budget, Personen, Mahlzeiten oder Budget-Nutzung geändert → beim Verlassen (egal wie) neu planen
-  const planKey = `${settings.budgetCents}|${settings.persons}|${settings.meals}|${settings.budgetUse}`;
+  const planKey = `${settings.budgetCents}|${settings.persons}|${settings.lunchPortions}|${settings.meals}|${settings.budgetUse}`;
   const planKeyRef = useRef(planKey);
   useEffect(() => {
     planKeyRef.current = planKey;
@@ -107,6 +107,20 @@ export function SettingsScreen() {
             onIncrement={() => dispatch({ type: "updateSettings", patch: { meals: settings.meals + 1 } })}
           />
         </div>
+        <div className={row}>
+          <span className="min-w-0">
+            <span className="block text-[17px]">Reste fürs Mittagessen</span>
+            <span className="block text-[13px] text-ink-3">Portionen extra, für den nächsten Tag</span>
+          </span>
+          <Stepper
+            label="Reste fürs Mittagessen"
+            valueText={String(settings.lunchPortions)}
+            canDecrement={settings.lunchPortions > LIMITS.lunchPortions.min}
+            canIncrement={settings.lunchPortions < LIMITS.lunchPortions.max}
+            onDecrement={() => dispatch({ type: "updateSettings", patch: { lunchPortions: settings.lunchPortions - 1 } })}
+            onIncrement={() => dispatch({ type: "updateSettings", patch: { lunchPortions: settings.lunchPortions + 1 } })}
+          />
+        </div>
       </Card>
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Budget nutzen</h2>
@@ -124,7 +138,8 @@ export function SettingsScreen() {
         {settings.budgetUse === "ausschoepfen"
           ? "Teller plant bis knapp unter dein Budget – mit Fleisch, Fisch und besseren Zutaten. Zu teuer? Einfach das Budget senken."
           : "Teller plant so günstig wie möglich und lässt den Rest des Budgets übrig."}{" "}
-        Änderst du Budget, Personen oder diese Wahl, rechnet Teller den Wochenplan danach neu.
+        Änderst du Budget, Personen, Reste oder diese Wahl, rechnet Teller den Wochenplan danach neu. Reste fürs
+        Mittagessen kosten mit: Teller kocht jeden Abend entsprechend mehr, Mengen und Einkaufsliste passen sich an.
       </p>
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Ernährung</h2>
