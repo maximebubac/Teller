@@ -5,7 +5,7 @@ import { SEED_DATE, SEED_LABEL, SEED_PRICES } from "./seed-prices";
 
 /**
  * Preisbasis: Normalpreise je Laden und Produkt, jeweils mit Quelle und Datum.
- * Rangfolge: eigene Korrektur > jüngster gesehener Altpreis aus einem Angebot > Startwert.
+ * Rangfolge: eigene Korrektur > Preis vom eigenen Kassenbon > jüngster Altpreis aus einem Angebot > Startwert.
  */
 
 export interface PriceRow {
@@ -31,7 +31,7 @@ export function seedPriceRows(): PriceRow[] {
   }));
 }
 
-const RANK: Record<PriceSource, number> = { korrektur: 3, angebot: 2, startwert: 1 };
+const RANK: Record<PriceSource, number> = { korrektur: 4, kassenbon: 3, angebot: 2, startwert: 1 };
 
 /** Gültiger Normalpreis je Produkt und Laden */
 export function resolvePrices(rows: readonly PriceRow[]): Map<string, Map<StoreId, PriceRow>> {

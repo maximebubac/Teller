@@ -1,21 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AiError } from "@/lib/ai/client";
-import {
-  flyerExtractor,
-  IMAGE_TYPES,
-  MAX_FLYER_FILES,
-  MAX_FLYER_TEXT,
-  MAX_IMAGE_BYTES,
-  MAX_PDF_BYTES,
-  type FlyerFile,
-  type ImageType,
-} from "@/lib/ai/flyer-extraction";
+import { flyerExtractor, MAX_FLYER_FILES, MAX_FLYER_TEXT } from "@/lib/ai/flyer-extraction";
 import { toIsoDate } from "@/lib/core/dates";
 import { isStoreId, STORE_LABEL } from "@/lib/core/stores";
 import { PLZ_COOKIE, sanitizePlz } from "@/lib/data/app-data";
 import { getDb } from "@/lib/db/client";
 import { apiError, clientIp, isSameOrigin } from "@/lib/net/api";
 import { RateLimiter } from "@/lib/net/rate-limit";
+import { readUploads } from "@/lib/net/uploads";
 import { ImportError, saveImportedOffers } from "@/lib/offers/import-service";
 
 export const runtime = "nodejs";
@@ -47,20 +39,9 @@ export async function POST(req: NextRequest) {
   if (text.length > MAX_FLYER_TEXT) return apiError(413, "Der Text ist zu lang. Bitte nur die Angebotsseite kopieren.");
   const sourceUrl = parseSourceUrl(form.get("sourceUrl"));
 
-  const uploads = form.getAll("files").filter((f): f is File => typeof f !== "string" && f.size > 0);
-  if (uploads.length > MAX_FLYER_FILES) return apiError(413, `Höchstens ${MAX_FLYER_FILES} Dateien auf einmal.`);
-  const files: FlyerFile[] = [];
-  for (const file of uploads) {
-    if (file.type === "application/pdf") {
-      if (file.size > MAX_PDF_BYTES) return apiError(413, "Das PDF ist größer als 20 MB.");
-      files.push({ kind: "pdf", data: Buffer.from(await file.arrayBuffer()) });
-    } else if ((IMAGE_TYPES as readonly string[]).includes(file.type)) {
-      if (file.size > MAX_IMAGE_BYTES) return apiError(413, `„${file.name}“ ist größer als 5 MB.`);
-      files.push({ kind: "image", mediaType: file.type as ImageType, data: Buffer.from(await file.arrayBuffer()) });
-    } else {
-      return apiError(415, `„${file.name}“: nur Bilder (JPG, PNG, WebP) oder PDF.`);
-    }
-  }
+  const upload = await readUploads(form, MAX_FLYER_FILES);
+  if ("error" in upload) return apiError(upload.status, upload.error);
+  const { files } = upload;
   if (!text && files.length === 0) return apiError(400, "Bitte Text einfügen oder Screenshots bzw. ein PDF wählen.");
 
   const ip = clientIp(req);

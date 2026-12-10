@@ -40,6 +40,11 @@ nur wenn ein Schlüssel hinterlegt ist. Für Rezeptvorschläge gehen die Angebot
 Ausschlüsse und die Titel vorhandener Rezepte mit. Name, Postleitzahl oder andere persönliche Daten werden nicht
 übertragen. Vorgeschlagene Rezepte sind von der KI erdacht und als „KI-Vorschlag“ gekennzeichnet.
 
+Für „Angebote übernehmen“ gehen der vom Nutzer übergebene Prospekt-Inhalt (Text, Screenshots oder PDF) und für
+„Kassenbon“ das Foto des Bons an die Claude-API. Ein Kassenbon kann persönliche Angaben enthalten (Uhrzeit, Filiale,
+letzte Ziffern einer Karte, Payback-Nummer) – Teller speichert das Foto nicht, sondern nur die erkannten
+Normalpreise. Wer das vermeiden will, schneidet den unteren Teil des Bons vor dem Hochladen ab.
+
 Die KI-Automatik (tägliche Viral-Suche, wöchentliche KI-Rezepte) läuft auf dem Server, sobald Teller geöffnet
 wird. Für die Wochenrezepte gehen nur die Angebotsliste und die Titel vorhandener Rezepte mit – Ernährung und
 Ausschlüsse liegen im Browser und werden dafür nicht übertragen (der Planer filtert danach). Abschaltbar mit

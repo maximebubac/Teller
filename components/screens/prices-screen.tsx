@@ -1,8 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ChevronLeft, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Receipt, Search } from "lucide-react";
 import { AISLES, type Product, type StorePrice } from "@/lib/core/types";
 import { formatEuro } from "@/lib/core/format";
 import { STORE_LABEL, type StoreId } from "@/lib/core/stores";
@@ -41,9 +42,18 @@ export function PricesScreen() {
         <p className="label-caps text-ink-2">Preisbasis</p>
         <h1 className="mt-1.5 text-title">Normalpreise</h1>
         <p className="mt-2 text-[15px] text-ink-2">
-          Pro Packung, ohne Angebot. Tippe auf einen Preis, um ihn zu korrigieren. Deine Korrektur gilt vor allen anderen Werten.
+          Pro Packung, ohne Angebot. Tippe auf einen Preis, um ihn zu korrigieren. Deine Korrektur gilt vor allen anderen Werten, danach Preise von deinen Kassenbons.
         </p>
       </header>
+
+      <Link href="/preise/kassenbon" className="mb-4 flex min-h-[56px] items-center gap-3 rounded-card bg-card px-4 transition hover:bg-line">
+        <Receipt size={18} strokeWidth={1.8} className="shrink-0 text-accent" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold">Kassenbon fotografieren</span>
+          <span className="block text-[13px] text-ink-3">Teller lernt die echten Preise deines Ladens</span>
+        </span>
+        <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-ink-3" aria-hidden="true" />
+      </Link>
 
       <label className="flex h-12 items-center gap-2.5 rounded-[14px] bg-card px-4">
         <Search size={18} strokeWidth={1.8} className="text-ink-3" aria-hidden="true" />

@@ -24,7 +24,7 @@ export const AISLE_LABEL: Record<AisleId, string> = Object.fromEntries(
   AISLES.map((a) => [a.id, a.label]),
 ) as Record<AisleId, string>;
 
-export type PriceSource = "startwert" | "angebot" | "korrektur";
+export type PriceSource = "startwert" | "angebot" | "kassenbon" | "korrektur";
 
 export interface StorePrice {
   /** Normalpreis pro Packung in Cent. */

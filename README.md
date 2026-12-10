@@ -22,6 +22,12 @@ Einkaufsliste, sortiert nach Laden und Gang, mit der günstigsten Route.
 - **Angebote:** zeigt, was diese Woche reduziert ist, und baut es bevorzugt in den Plan ein. Die echten
   Angebote deines Markts holst du jede Woche mit „Angebote übernehmen“ (KI nötig); Teller erinnert dich daran.
 - **Einkaufsliste:** nach Laden und Gang sortiert, zum Abhaken – auch ohne Netz im Supermarkt.
+- **Vorrat zu Hause:** Häuschen bei einem Artikel antippen = „hab ich da“, dann wird er nicht gekauft und das
+  Budget sinkt. Reste von Nudeln, Dosen, Gewürzen und Tiefkühlware (abgehakt = gekauft) übernimmt Teller zur
+  neuen Woche selbst, und der neue Plan bevorzugt Rezepte, die sie aufbrauchen.
+- **Kassenbon (KI nötig):** Nach dem Einkauf den Bon fotografieren (Liste → „Kassenbon fotografieren“ oder
+  Einstellungen → Preisbasis). Teller lernt die echten Normalpreise deines Ladens; Rabatte zählen nicht, unplausible
+  Sprünge werden nicht übernommen. Rangfolge der Preise: eigene Korrektur > Kassenbon > Prospekt-Altpreis > Startwert.
 - **Rezepte sammeln:** Link einer Rezeptseite, eines TikTok- oder Instagram-Videos einfügen (oder am Handy
   „Teilen → Teller“).
 - **KI (optional):** sucht täglich, was gerade viral ist, legt jede Woche neue Rezepte zu den Angeboten in

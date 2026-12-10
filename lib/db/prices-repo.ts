@@ -35,6 +35,18 @@ export async function recordObservedPrice(db: Db, row: Omit<PriceRow, "source" |
     });
 }
 
+/** Normalpreis von einem Kassenbon – überschreibt nur ältere Bons */
+export async function recordReceiptPrice(db: Db, row: Omit<PriceRow, "source" | "estimated">): Promise<void> {
+  await db
+    .insert(prices)
+    .values({ ...row, source: "kassenbon", estimated: false })
+    .onConflictDoUpdate({
+      target: [prices.productId, prices.store, prices.source],
+      set: { cents: row.cents, label: row.label, observedAt: row.observedAt },
+      setWhere: sql`${prices.observedAt} <= ${row.observedAt}`,
+    });
+}
+
 export async function setPriceCorrection(db: Db, productId: string, store: StoreId, cents: number, today: string): Promise<void> {
   await db
     .insert(prices)

@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Check, House, X } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Check, ChevronRight, House, Receipt, X } from "lucide-react";
 import { stockLabel } from "@/lib/app/stock";
 import { AISLES, AISLE_LABEL } from "@/lib/core/types";
 import { STORE_LABEL } from "@/lib/core/stores";
@@ -140,6 +141,20 @@ export function ListScreen() {
             ))}
           </ListCard>
         </section>
+      )}
+
+      {done > 0 && (
+        <Link
+          href="/preise/kassenbon"
+          className="mt-7 flex min-h-[56px] items-center gap-3 rounded-card bg-card px-4 transition hover:bg-line"
+        >
+          <Receipt size={18} strokeWidth={1.8} className="shrink-0 text-accent" aria-hidden="true" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-semibold">Einkauf erledigt? Kassenbon fotografieren</span>
+            <span className="block text-[13px] text-ink-3">Teller lernt die echten Preise deines Ladens</span>
+          </span>
+          <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-ink-3" aria-hidden="true" />
+        </Link>
       )}
 
       {done > 0 && (

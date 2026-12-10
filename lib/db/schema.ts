@@ -79,7 +79,7 @@ export const prices = sqliteTable(
   {
     productId: text("product_id").notNull(),
     store: text("store").notNull(),
-    source: text("source", { enum: ["startwert", "angebot", "korrektur"] }).notNull(),
+    source: text("source", { enum: ["startwert", "angebot", "kassenbon", "korrektur"] }).notNull(),
     cents: integer("cents").notNull(),
     label: text("label").notNull(),
     /** YYYY-MM-DD */
