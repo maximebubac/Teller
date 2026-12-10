@@ -1,6 +1,9 @@
 import type { Product, Recipe } from "@/lib/core/types";
 import type { Db } from "@/lib/db/client";
+import { aiAutomationEnabled, kickOffBackgroundJobs } from "@/lib/feed/background";
 import { currentFeed, type FeedInfo } from "@/lib/feed/service";
+import { getJobRun, type JobRun } from "@/lib/db/feed-repo";
+import { WEEKLY_AI_JOB } from "@/lib/recipes/weekly-ai";
 import { listPriceRows } from "@/lib/db/prices-repo";
 import { listRecipes } from "@/lib/db/recipes-repo";
 import { createProviders } from "@/lib/offers/registry";
@@ -27,15 +30,21 @@ export interface AppData {
   recipeSources: RecipeSourceStatus[];
   /** Claude-Schlüssel hinterlegt – Beschreibungen können ausgelesen werden */
   aiAvailable: boolean;
-  /** Feed „Gerade viral“: letzte KI-Websuche oder Beispiele */
+  /** Feed „Gerade viral“: letzte KI-Websuche oder „Ideen der Woche“ */
   feed: FeedInfo;
+  /** KI-Automatik an (Schlüssel da, nicht abgeschaltet) */
+  aiAutomation: boolean;
+  /** Letzter Lauf der wöchentlichen KI-Rezepte */
+  weeklyAi: JobRun | null;
 }
 
 /** Alles, was die Oberfläche braucht – Angebote höchstens einmal pro Tag und PLZ neu abgerufen. */
 export async function loadAppData(db: Db, plz: string, now = new Date()): Promise<AppData> {
   const sources = await refreshOffers(db, plz, createProviders(), { now });
   const [recipes, rows, offers] = await Promise.all([listRecipes(db), listPriceRows(db), currentOffers(db, plz, now)]);
-  const feed = await currentFeed(db, recipes, now);
+  const [feed, weeklyAi] = await Promise.all([currentFeed(db, recipes, now), getJobRun(db, WEEKLY_AI_JOB)]);
+  // KI-Aufgaben im Hintergrund anstoßen – die Seite wartet nicht darauf
+  void kickOffBackgroundJobs(db, plz, now);
   return {
     plz,
     recipes,
@@ -45,5 +54,7 @@ export async function loadAppData(db: Db, plz: string, now = new Date()): Promis
     recipeSources: recipeSourceStatuses(),
     aiAvailable: hasAiKey(),
     feed,
+    aiAutomation: aiAutomationEnabled(),
+    weeklyAi,
   };
 }

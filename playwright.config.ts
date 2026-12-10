@@ -34,6 +34,8 @@ export default defineConfig({
       OFFER_PROVIDERS: "mock",
       // Nur damit die KI-Oberfläche erscheint – echte KI-Aufrufe werden im Test abgefangen.
       ANTHROPIC_API_KEY: "e2e-kein-echter-schluessel",
+      // Keine Hintergrund-KI im Test (würde mit dem Platzhalter-Schlüssel nur ins Leere laufen)
+      TELLER_KI_AUTOMATIK: "aus",
       CRON_SECRET: "e2e-geheimnis",
     },
   },

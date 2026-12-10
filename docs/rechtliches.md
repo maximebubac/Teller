@@ -36,3 +36,14 @@ Beschreibungen von Videos werden zur Auswertung an die Claude-API (Anthropic) ge
 nur wenn ein Schlüssel hinterlegt ist. Für Rezeptvorschläge gehen die Angebotsliste, Personenzahl, Ernährung,
 Ausschlüsse und die Titel vorhandener Rezepte mit. Name, Postleitzahl oder andere persönliche Daten werden nicht
 übertragen. Vorgeschlagene Rezepte sind von der KI erdacht und als „KI-Vorschlag“ gekennzeichnet.
+
+Die KI-Automatik (tägliche Viral-Suche, wöchentliche KI-Rezepte) läuft auf dem Server, sobald Teller geöffnet
+wird. Für die Wochenrezepte gehen nur die Angebotsliste und die Titel vorhandener Rezepte mit – Ernährung und
+Ausschlüsse liegen im Browser und werden dafür nicht übertragen (der Planer filtert danach). Abschaltbar mit
+`TELLER_KI_AUTOMATIK=aus`.
+
+## Bilder
+
+Mitgelieferte Rezepte zeigen eine von Teller gezeichnete Illustration, die aus den Zutaten berechnet wird.
+Fremde Fotos werden nicht kopiert: Importierte Rezepte verlinken das Bild der Quelle direkt (es wird vom
+Browser bei der Quelle geladen, nicht auf dem Teller-Server gespeichert).

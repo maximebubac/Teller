@@ -15,6 +15,7 @@ import { useTeller } from "../teller-provider";
 import { Card } from "../ui/card";
 import { IconButton } from "../ui/icon-button";
 import { Segmented } from "../ui/segmented";
+import { AiSettings } from "../ai-settings";
 import { Stepper } from "../ui/stepper";
 
 /**
@@ -235,6 +236,9 @@ export function SettingsScreen() {
       <p id="plz-hint" className="mt-2.5 px-1 text-[13px] text-ink-3">
         Angebote werden je Postleitzahl geladen.
       </p>
+
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">KI (Claude)</h2>
+      <AiSettings />
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Rezeptquellen</h2>
       <Card>

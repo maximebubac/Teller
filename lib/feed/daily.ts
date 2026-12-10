@@ -1,35 +1,24 @@
-import { aiModel, getAnthropic } from "@/lib/ai/client";
-import { recipeExtractor } from "@/lib/ai/availability";
 import { DEFAULT_PLZ } from "@/lib/data/app-data";
 import type { Db } from "@/lib/db/client";
 import { listKnownPlz } from "@/lib/db/offers-repo";
 import { createProviders } from "@/lib/offers/registry";
 import { refreshOffers, type SourceStatus } from "@/lib/offers/service";
 import { CATALOG_BY_ID } from "@/lib/prices/catalog";
-import { importRecipeFromUrl } from "@/lib/recipes/import-service";
-import { importSocialRecipe } from "@/lib/recipes/social-import";
-import { isSourceReady } from "@/lib/sources/registry";
-import { refreshViralFeed, type ViralFeedDeps, type ViralFeedStatus } from "./service";
-import { createViralSearch } from "./viral-search";
+import { refreshWeeklyAiRecipes, type WeeklyAiStatus } from "@/lib/recipes/weekly-ai";
+import { recipeSuggester } from "@/lib/ai/suggestions";
+import { viralFeedDeps } from "./deps";
+import { refreshViralFeed, type ViralFeedStatus } from "./service";
 
-/** Produktions-Abhängigkeiten des Viral-Feeds (Claude-Websuche + normale Importwege). */
-export function viralFeedDeps(db: Db): ViralFeedDeps {
-  const client = getAnthropic();
-  return {
-    search: client && isSourceReady("aiSearch") ? createViralSearch(client, aiModel()) : null,
-    importWeb: (url) => importRecipeFromUrl(db, url, CATALOG_BY_ID),
-    importSocial: (platform, url) => importSocialRecipe(db, { platform, url }, CATALOG_BY_ID, { extractor: recipeExtractor() }),
-    sourceReady: isSourceReady,
-  };
-}
+export { viralFeedDeps };
 
 export interface DailyResult {
   offers: Record<string, SourceStatus[]>;
   viral: ViralFeedStatus;
+  weeklyAi: WeeklyAiStatus;
 }
 
 /**
- * Tägliche Aufgaben: Angebote für alle bekannten PLZ und der Viral-Feed.
+ * Tägliche Aufgaben: Angebote für alle bekannten PLZ, der Viral-Feed und (einmal pro Woche) neue KI-Rezepte.
  * Beides ist pro Tag zwischengespeichert – mehrfaches Aufrufen kostet nichts extra.
  */
 export async function runDailyJobs(db: Db, { now = new Date(), force = false } = {}): Promise<DailyResult> {
@@ -39,5 +28,10 @@ export async function runDailyJobs(db: Db, { now = new Date(), force = false } =
     offers[plz] = await refreshOffers(db, plz, createProviders(), { now, force });
   }
   const viral = await refreshViralFeed(db, viralFeedDeps(db), { now, force });
-  return { offers, viral };
+  const weeklyAi = await refreshWeeklyAiRecipes(db, recipeSuggester(), CATALOG_BY_ID, {
+    plz: plzs[0] ?? DEFAULT_PLZ,
+    now,
+    force,
+  });
+  return { offers, viral, weeklyAi };
 }

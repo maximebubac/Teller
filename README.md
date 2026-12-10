@@ -13,12 +13,18 @@ Einkaufsliste, sortiert nach Laden und Gang, mit der günstigsten Route.
 ## Was Teller kann
 
 - **Wochenplan:** 1 bis 7 Abendessen, passend zu Budget, Personen und Ernährung („vegetarisch“, „ohne Pilze“).
+  Jede Woche entsteht automatisch ein neuer Plan, ohne die Gerichte der letzten zwei Wochen.
   „Neu planen“ würfelt neu, „Tauschen“ ersetzt einen Tag.
+- **Budget ausschöpfen:** Standardmäßig plant Teller bis knapp unter dein Budget – mit Fleisch, Fisch und
+  besseren Zutaten. Zu teuer? Budget senken. Wer lieber spart, stellt „Budget nutzen“ auf „Sparen“.
+- **74 eigene Rezepte** in der Teller-Sammlung (von Teller geschrieben, mit gezeichneten Teller-Bildern),
+  dazu deine importierten und – mit KI – jede Woche neue.
 - **Angebote:** zeigt, was diese Woche reduziert ist, und baut es bevorzugt in den Plan ein.
 - **Einkaufsliste:** nach Laden und Gang sortiert, zum Abhaken – auch ohne Netz im Supermarkt.
 - **Rezepte sammeln:** Link einer Rezeptseite, eines TikTok- oder Instagram-Videos einfügen (oder am Handy
   „Teilen → Teller“).
-- **Ideen per KI (optional):** „Schlag mir 5 Rezepte vor, die zu den Angeboten passen.“
+- **KI (optional):** sucht täglich, was gerade viral ist, legt jede Woche neue Rezepte zu den Angeboten in
+  deine Sammlung und schlägt auf Knopfdruck 5 Rezepte vor.
 
 Alle Preise sind Schätzungen auf Basis der Angebote und üblicher Normalpreise. Im Laden kann es abweichen.
 
@@ -72,18 +78,22 @@ zum Ausprobieren öffnen, aber nicht installieren.
 
 ## Die KI einschalten (optional)
 
-Ohne KI funktioniert alles mit Beispieldaten. Mit einem Schlüssel für Claude (Anthropic) kann Teller
-zusätzlich Zutaten aus Video-Beschreibungen lesen, täglich virale Rezepte suchen und Rezepte zu den
-Angeboten vorschlagen.
+Ohne KI funktioniert alles mit der Teller-Sammlung und „Ideen der Woche“. Mit einem Schlüssel für Claude
+(Anthropic) kann Teller zusätzlich Zutaten aus Video-Beschreibungen lesen und – ganz automatisch, sobald
+du Teller öffnest – einmal täglich virale Rezepte suchen und einmal pro Woche neue Rezepte zu den
+Angeboten in deine Sammlung legen. Die Seite wartet darauf nicht; neue Rezepte erscheinen beim nächsten
+Öffnen. Den Stand zeigen die Einstellungen unter „KI (Claude)“.
 
-1. Auf <https://console.anthropic.com> ein Konto anlegen und unter „API Keys“ einen Schlüssel erstellen.
-   Die Nutzung wird nach Verbrauch abgerechnet; ein Ausgabenlimit lässt sich dort einstellen.
+1. Auf <https://console.anthropic.com> ein Konto anlegen, unter „Billing“ Guthaben aufladen und unter
+   „API Keys“ einen Schlüssel erstellen. Die Nutzung wird nach Verbrauch abgerechnet (tägliche Websuche und
+   wöchentliche Rezepte kosten laufend Geld); setze dort ein Ausgabenlimit.
 2. Im Teller-Ordner die Datei `.env.example` kopieren und die Kopie `.env.local` nennen.
 3. In `.env.local` hinter `ANTHROPIC_API_KEY=` den Schlüssel einfügen und speichern.
 4. Teller neu starten (`Strg + C`, dann `npm start`).
 
 Der Schlüssel bleibt auf deinem Rechner bzw. Server und wird nie an den Browser geschickt. Gib die Datei
-`.env.local` nicht weiter.
+`.env.local` nicht weiter. Die Automatik lässt sich mit `TELLER_KI_AUTOMATIK=aus` abschalten; dann laufen
+die KI-Aufgaben nur noch über den Cron-Aufruf bzw. per Knopf.
 
 ## Häufige Fragen
 
@@ -95,6 +105,10 @@ erlaubte Quellen (Open Prices) oder einen Feed, den du selbst einträgst. Detail
 Häkchen und Einstellungen im Browser. Nach außen geht nur, was für eine Funktion nötig ist: Beim Import wird
 die Rezeptseite bzw. TikTok/Instagram abgerufen, und wenn du die KI nutzt, bekommt Claude die
 Video-Beschreibung bzw. die Angebotsliste mit Personenzahl, Ernährung und Ausschlüssen.
+
+**Wo sind die Video-Links hin?** Frühere Versionen zeigten Beispiel-Videos mit erfundenen Konten – die
+gab es nicht wirklich. Jetzt zeigt Teller ohne KI „Ideen der Woche“ aus der eigenen Sammlung, mit KI echte
+Fundstücke der täglichen Websuche (mit Link zum Original).
 
 **Wie setze ich alles zurück?** Teller beenden, `data/teller.db` löschen und neu starten. Für Plan und
 Einstellungen im Browser die Website-Daten von Teller löschen.
@@ -182,6 +196,7 @@ Vorlage: `.env.example` nach `.env.local` kopieren. Alles ist optional.
 | --- | --- |
 | `ANTHROPIC_API_KEY` | KI: Video-Beschreibungen, Feed „Gerade viral“, Rezeptvorschläge (nur auf dem Server, nie im Browser) |
 | `ANTHROPIC_MODEL` | anderes Claude-Modell (Standard in `lib/ai/client.ts`) |
+| `TELLER_KI_AUTOMATIK` | `aus` = keine KI-Aufgaben im Hintergrund beim Öffnen (Standard: an, wenn ein Schlüssel da ist) |
 | `META_OEMBED_TOKEN` | Instagram-oEmbed, Format `APP_ID\|CLIENT_TOKEN` |
 | `RECIPE_SOURCES` | Quellen einzeln abschalten, z. B. `web,tiktok` (Standard: alle) |
 | `OFFER_PROVIDERS` | Angebotsquellen: `mock` (Testdaten, Standard), `openprices`, `feed` |
@@ -204,15 +219,18 @@ Die Prospekte und Apps der Supermärkte werden bewusst **nicht** ausgelesen – 
 
 Der Feed „Gerade viral“ entsteht mit einem Claude-Schlüssel einmal täglich per KI-Websuche: Claude sucht
 aktuell beliebte Koch-Videos und Rezepte, Teller importiert sie über die offiziellen Wege (oEmbed bzw.
-Rezeptseite) und zeigt nur Rezepte mit Zutaten. Ohne Schlüssel erscheinen Beispielrezepte.
+Rezeptseite) und zeigt nur Rezepte mit Zutaten. Ohne Schlüssel erscheinen „Ideen der Woche“ aus der
+Teller-Sammlung (jede Woche eine andere Auswahl).
 
-Täglich automatisch: einen Zeitplaner (z. B. Vercel Cron oder `cron` auf dem Server) einmal am Tag
+Mit Schlüssel stößt Teller diese Aufgaben beim Öffnen selbst an. Läuft Teller auf einem Server, den lange
+niemand öffnet, geht es auch per Zeitplaner: einen Zeitplaner (z. B. Vercel Cron oder `cron` auf dem Server) einmal am Tag
 `GET /api/cron` mit dem Header `Authorization: Bearer <CRON_SECRET>` aufrufen lassen – oder `npm run refresh`.
 
 ## Daten
 
 Rezepte liegen in einer SQLite-Datei unter `data/teller.db`. Sie entsteht beim ersten Start von selbst und
-wird mit den Beispielrezepten gefüllt. Zum Zurücksetzen die Datei löschen. Ein anderer Ort lässt sich mit
+wird mit der Teller-Sammlung gefüllt; neue Versionen der Sammlung werden beim Start übernommen (eigene
+Importe bleiben unberührt). Zum Zurücksetzen die Datei löschen. Ein anderer Ort lässt sich mit
 `DATABASE_URL=file:pfad/zur/datei.db` festlegen. Einstellungen und Wochenplan speichert der Browser.
 
 ## Aufbau
@@ -230,10 +248,10 @@ lib/social        oEmbed-Adapter für TikTok und Instagram
 lib/ai            Claude-Anbindung (nur Server): Rezept aus Video-Beschreibung, Rezeptvorschläge (Structured Outputs + Zod)
 lib/sources       Rezeptquellen und ihre Schalter (RECIPE_SOURCES)
 lib/db            Datenbank (Drizzle + SQLite): Schema, Migrationen, Rezept-Speicher
-lib/feed          Feed „Gerade viral“ (KI-Websuche) und täglicher Abruf
+lib/feed          Feed „Gerade viral“ (KI-Websuche), „Ideen der Woche“, täglicher Abruf, KI-Hintergrundaufgaben
 lib/net           Sicherer Seitenabruf (keine internen Adressen, DNS festgenagelt, Zeit- und Größenlimit), Rate-Limit
 app/api           Import, Ergänzen, Löschen und KI-Vorschläge für Rezepte, Angebots-Zuordnung, Preiskorrekturen, Cron
-lib/mock          Beispiel-Produkte, -Preise und -Rezepte
+lib/mock          Teller-Sammlung (Rezepte), Test-Produkte und -Preise
 scripts           check-import (Live-Test des Imports), refresh (täglicher Abruf von Hand)
 tests/unit        Vitest; tests/fixtures: nachgebaute Rezeptseiten
 tests/e2e         Playwright-Smoke-Test der Hauptabläufe
@@ -270,6 +288,10 @@ und nutzt daher keinen HTTP-Proxy.
 Etappe 7: PWA (App-Icons, Installieren-Hinweis, Service Worker: Wochenplan und Einkaufsliste funktionieren
 offline), KI-Rezeptvorschläge zu den Angeboten der Woche, Begrüßung beim ersten Start, Playwright-Smoke-Test,
 diese Anleitung.
+
+Danach: Teller-Sammlung mit 74 eigenen Rezepten (statt Beispielen mit erfundenen Video-Links), Budget
+ausschöpfen oder sparen, automatischer Wochenplan mit Abwechslung über zwei Wochen, gezeichnete
+Teller-Bilder, KI-Automatik (tägliche Viral-Suche, wöchentliche KI-Rezepte) mit Status in den Einstellungen.
 
 ### Bekannte Grenzen
 

@@ -16,6 +16,7 @@ import type { Preferences } from "@/lib/planner/preferences";
 import type { PlanContext } from "@/lib/planner/score";
 import type { RecipeSourceStatus } from "@/lib/sources/registry";
 import type { FeedInfo } from "@/lib/feed/service";
+import type { JobRun } from "@/lib/db/feed-repo";
 
 const STORAGE_KEY = "teller:v1";
 
@@ -44,6 +45,8 @@ interface TellerContextValue {
   sources: SourceStatus[];
   recipeSources: RecipeSourceStatus[];
   aiAvailable: boolean;
+  aiAutomation: boolean;
+  weeklyAi: JobRun | null;
   feed: FeedInfo;
   priceOf: (recipe: Recipe) => RecipePricing;
   /** Gesamtpreis eines beliebigen Plans im aktuellen Modus */
@@ -183,6 +186,8 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             sources: data.sources,
             recipeSources: data.recipeSources,
             aiAvailable: data.aiAvailable,
+            aiAutomation: data.aiAutomation,
+            weeklyAi: data.weeklyAi,
             feed: data.feed,
             priceOf,
             totalOf,
@@ -190,7 +195,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, data.recipeSources, data.aiAvailable, data.feed, priceOf, totalOf, planContext, fullPlan],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.feed, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (
