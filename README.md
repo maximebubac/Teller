@@ -28,6 +28,12 @@ Einkaufsliste, sortiert nach Laden und Gang, mit der günstigsten Route.
 - **Kassenbon (KI nötig):** Nach dem Einkauf den Bon fotografieren (Liste → „Kassenbon fotografieren“ oder
   Einstellungen → Preisbasis). Teller lernt die echten Normalpreise deines Ladens; Rabatte zählen nicht, unplausible
   Sprünge werden nicht übernommen. Rangfolge der Preise: eigene Korrektur > Kassenbon > Prospekt-Altpreis > Startwert.
+- **Bewerten:** Im Rezept „Schmeckt uns“ oder „Nicht nochmal“ antippen. Lieblingsrezepte kommen öfter in den
+  Plan, „Nicht nochmal“ fliegt sofort raus und wird nie wieder geplant.
+- **Reste fürs Mittagessen:** Einstellungen → „Reste fürs Mittagessen“. Teller kocht dann z. B. 2 Portionen mehr,
+  rechnet sie in Einkaufsliste und Budget ein und zeigt sie im Rezept an.
+- **Haushalt teilen:** Plan, Einkaufsliste, Vorrat und Bewertungen auf mehreren Handys gleich halten – wer etwas
+  abhakt, sieht es nach wenigen Sekunden auch auf dem anderen Gerät (siehe „Daten“).
 - **Rezepte sammeln:** Link einer Rezeptseite, eines TikTok- oder Instagram-Videos einfügen (oder am Handy
   „Teilen → Teller“).
 - **KI (optional):** sucht täglich, was gerade viral ist, legt jede Woche neue Rezepte zu den Angeboten in
@@ -249,7 +255,8 @@ niemand öffnet, geht es auch per Zeitplaner: einen Zeitplaner (z. B. Vercel Cro
 Rezepte liegen in einer SQLite-Datei unter `data/teller.db`. Sie entsteht beim ersten Start von selbst und
 wird mit der Teller-Sammlung gefüllt; neue Versionen der Sammlung werden beim Start übernommen (eigene
 Importe bleiben unberührt). Zum Zurücksetzen die Datei löschen. Ein anderer Ort lässt sich mit
-`DATABASE_URL=file:pfad/zur/datei.db` festlegen. Einstellungen und Wochenplan speichert der Browser.
+`DATABASE_URL=file:pfad/zur/datei.db` festlegen. Einstellungen und Wochenplan speichert der Browser
+(oder, wenn geteilt, zusätzlich der Haushalt auf dem Server).
 
 ### Sicherung
 
@@ -260,6 +267,16 @@ Anderer Ordner (z. B. USB-Stick): `TELLER_SICHERUNG_ORDNER=/mnt/usb/teller` in `
 
 Wiederherstellen: Teller beenden (`Strg + C`), `data/teller.db` umbenennen (z. B. in `teller-alt.db`), die
 gewünschte Sicherung nach `data/teller.db` kopieren, Teller wieder starten.
+
+### Haushalt teilen
+
+Einstellungen → „Haushalt teilen“ → Schalter „Mit dem Haushalt teilen“. Das erste Gerät legt den Haushalt an
+(mit seinem Plan), jedes weitere tritt bei und übernimmt dessen Plan, Liste, Vorrat und Bewertungen. Danach
+gleichen die Geräte alle paar Sekunden über den Teller-Server ab; Änderungen, die ohne Netz entstehen, werden
+nachgereicht. Ändern zwei Geräte gleichzeitig dasselbe, gewinnt das zuletzt abgleichende. Gespeichert wird der
+Haushalt in `data/teller.db` (und damit auch in den Sicherungen). Alle Geräte müssen denselben Teller-Server
+öffnen – also Teller auf einem Rechner laufen lassen, der immer an ist ([docs/server.md](docs/server.md)), und
+unbedingt `TELLER_PASSWORT` setzen.
 
 ## Aufbau
 

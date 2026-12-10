@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { cookingPortions, createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
 import { rollStock } from "@/lib/app/stock";
+import { useHouseholdSync, type HouseholdSync } from "./use-household-sync";
 import { startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { Product, Recipe } from "@/lib/core/types";
 import type { StoreId } from "@/lib/core/stores";
@@ -55,6 +56,8 @@ interface TellerContextValue {
   aiAutomation: boolean;
   weeklyAi: JobRun | null;
   passwordProtected: boolean;
+  /** „Haushalt teilen“: Abgleich über den Teller-Server */
+  household: HouseholdSync;
   /** Vorhandene Sicherungen (neueste zuerst); null = abgeschaltet */
   backups: string[] | null;
   feed: FeedInfo;
@@ -101,6 +104,10 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
       // Speicher voll oder privat: App bleibt nutzbar, nur ohne Persistenz.
     }
   }, [state, now]);
+
+  const knownIds = useMemo(() => new Set(library.map((r) => r.id)), [library]);
+  const normalize = useCallback((raw: unknown) => parseStoredState(raw, knownIds, DEFAULT_PLAN), [knownIds]);
+  const household = useHouseholdSync(state, dispatch, now !== null, normalize);
 
   const { settings } = state;
   /** Gekocht wird für die Personen plus Reste fürs Mittagessen */
@@ -230,6 +237,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             weeklyAi: data.weeklyAi,
             backups: data.backups,
             passwordProtected: data.passwordProtected,
+            household,
             feed: data.feed,
             priceOf,
             totalOf,
@@ -237,7 +245,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.backups, data.passwordProtected, data.feed, priceOf, totalOf, planContext, fullPlan],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.backups, data.passwordProtected, household, data.feed, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (

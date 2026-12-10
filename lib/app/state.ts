@@ -232,7 +232,7 @@ export function reducer(state: AppState, action: Action): AppState {
   }
 }
 
-const StoredStateSchema = z.object({
+export const StoredStateSchema = z.object({
   version: z.literal(1),
   settings: z.object({
     budgetCents: z.number().catch(6000),

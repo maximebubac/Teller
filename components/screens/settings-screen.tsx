@@ -255,6 +255,9 @@ export function SettingsScreen() {
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">KI (Claude)</h2>
       <AiSettings />
 
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Haushalt teilen</h2>
+      <HouseholdSettings />
+
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Sicherung</h2>
       <BackupInfo />
       <Logout />
@@ -363,5 +366,48 @@ function Logout() {
     >
       Auf diesem Gerät abmelden
     </button>
+  );
+}
+
+/** Plan, Liste und Vorrat mit anderen Geräten am selben Teller teilen. */
+function HouseholdSettings() {
+  const { household, passwordProtected } = useTeller();
+  const on = household.status !== "aus";
+  const time = household.lastSync?.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const statusText: Record<typeof household.status, string> = {
+    aus: "Nur auf diesem Gerät",
+    verbindet: "Verbinde …",
+    verbunden: `Geteilt · abgeglichen ${time ?? ""}`.trim(),
+    offline: "Offline – wird nachgeholt, sobald wieder Netz da ist",
+    fehler: `Abgleich gestört${household.error ? `: ${household.error}` : ""}`,
+  };
+  return (
+    <>
+      <Card className="flex min-h-[64px] items-center justify-between gap-4 px-5 py-3">
+        <span className="min-w-0">
+          <span className="block text-[17px]">Mit dem Haushalt teilen</span>
+          <span className="block text-[13px] text-ink-3">{statusText[household.status]}</span>
+        </span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          aria-label="Mit dem Haushalt teilen"
+          onClick={() => (on ? household.disable() : void household.enable())}
+          className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${on ? "bg-save" : "bg-raised"}`}
+        >
+          <span
+            className={`absolute top-[2px] size-[27px] rounded-full bg-white transition-transform ${on ? "translate-x-[22px]" : "translate-x-[2px]"}`}
+            aria-hidden="true"
+          />
+        </button>
+      </Card>
+      <p className="mt-2.5 px-1 text-[13px] leading-snug text-ink-3">
+        Alle Geräte, die dasselbe Teller öffnen und das einschalten, teilen Wochenplan, Einkaufsliste (Haken in
+        Echtzeit), Vorrat, Bewertungen und Einstellungen. Ausschalten trennt nur dieses Gerät; sein Stand bleibt.
+        {!passwordProtected &&
+          " Läuft Teller nicht nur bei dir zu Hause, vorher TELLER_PASSWORT setzen – sonst könnte jeder mit dem Link mitlesen."}
+      </p>
+    </>
   );
 }

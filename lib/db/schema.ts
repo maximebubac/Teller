@@ -162,3 +162,11 @@ export const jobRuns = sqliteTable("job_runs", {
   count: integer("count").notNull().default(0),
   message: text("message"),
 });
+
+/** Geteilter Haushalt: App-Zustand (Plan, Liste, Vorrat …) aller angemeldeten Geräte, mit Versionszähler */
+export const household = sqliteTable("household", {
+  id: integer("id").primaryKey(),
+  state: text("state").notNull(),
+  version: integer("version").notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull(),
+});
