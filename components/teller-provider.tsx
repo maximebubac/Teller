@@ -1,13 +1,14 @@
 "use client";
 
 import { MotionConfig } from "framer-motion";
+import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
-import type { Recipe } from "@/lib/core/types";
-import { PRODUCTS, PRODUCT_BY_ID } from "@/lib/mock/products";
+import type { Product, Recipe } from "@/lib/core/types";
+import type { AppData } from "@/lib/data/app-data";
 import { DEFAULT_PLAN } from "@/lib/mock/recipes";
-import { buildMockOffers } from "@/lib/offers/mock-provider";
-import { relateOffersToPlan, type OfferRelation } from "@/lib/offers/plan-relation";
+import { relateOffersToPlan, type OfferOverview } from "@/lib/offers/plan-relation";
+import type { SourceStatus } from "@/lib/offers/service";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";
 import type { Preferences } from "@/lib/planner/swap";
 
@@ -29,7 +30,13 @@ interface TellerContextValue {
   now: Date;
   days: PlanDay[];
   evaluation: PlanEvaluation;
-  offers: OfferRelation[];
+  /** Angebote der Lieblingsläden, bezogen auf den Plan */
+  offers: OfferOverview;
+  /** Produkte mit aktuellen Preisen je Laden */
+  productById: ReadonlyMap<string, Product>;
+  /** PLZ, für die der Server die Angebote geladen hat */
+  offersPlz: string;
+  sources: SourceStatus[];
   priceOf: (recipe: Recipe) => RecipePricing;
   /** Gesamtpreis eines beliebigen Plans im aktuellen Modus (für Tausch/Sparen) */
   totalOf: (plan: readonly Recipe[]) => number;
@@ -37,8 +44,11 @@ interface TellerContextValue {
 
 const TellerContext = createContext<TellerContextValue | null>(null);
 
-export function TellerProvider({ children, recipes: library }: { children: React.ReactNode; recipes: Recipe[] }) {
+export function TellerProvider({ children, data }: { children: React.ReactNode; data: AppData }) {
+  const library = data.recipes;
+  const router = useRouter();
   const [state, dispatch] = useReducer(reducer, DEFAULT_PLAN, createInitialState);
+  const productById = useMemo(() => new Map(data.products.map((p) => [p.id, p])), [data.products]);
   const [now, setNow] = useState<Date | null>(null);
   const recipeById = useMemo(() => new Map(library.map((r) => [r.id, r])), [library]);
   // Fallback, falls ein Rezept fehlt (z. B. gelöscht): erstes verfügbares Rezept
@@ -68,6 +78,14 @@ export function TellerProvider({ children, recipes: library }: { children: React
   }, [state, now]);
 
   const { settings } = state;
+
+  // Angebote gelten je PLZ: Server über Cookie informieren und neu laden, wenn sie abweicht.
+  useEffect(() => {
+    if (!now || settings.plz === data.plz) return;
+    document.cookie = `teller_plz=${settings.plz}; path=/; max-age=31536000; samesite=lax`;
+    router.refresh();
+  }, [now, settings.plz, data.plz, router]);
+
   const recipes = useMemo(
     () => state.plan.slice(0, settings.meals).map(resolve),
     [state.plan, settings.meals, resolve],
@@ -78,19 +96,19 @@ export function TellerProvider({ children, recipes: library }: { children: React
   );
 
   const evaluation = useMemo(
-    () => evaluatePlan(recipes, settings.persons, settings.mode, settings.favoriteStores, PRODUCT_BY_ID),
-    [recipes, settings.persons, settings.mode, settings.favoriteStores],
+    () => evaluatePlan(recipes, settings.persons, settings.mode, settings.favoriteStores, productById),
+    [recipes, settings.persons, settings.mode, settings.favoriteStores, productById],
   );
 
   const priceOf = useCallback(
-    (recipe: Recipe) => priceRecipe(recipe, settings.persons, evaluation.allowedStores, PRODUCT_BY_ID),
-    [settings.persons, evaluation.allowedStores],
+    (recipe: Recipe) => priceRecipe(recipe, settings.persons, evaluation.allowedStores, productById),
+    [settings.persons, evaluation.allowedStores, productById],
   );
 
   const totalOf = useCallback(
     (plan: readonly Recipe[]) =>
-      evaluatePlan(plan, settings.persons, settings.mode, settings.favoriteStores, PRODUCT_BY_ID).totalCents,
-    [settings.persons, settings.mode, settings.favoriteStores],
+      evaluatePlan(plan, settings.persons, settings.mode, settings.favoriteStores, productById).totalCents,
+    [settings.persons, settings.mode, settings.favoriteStores, productById],
   );
 
   const days = useMemo(
@@ -98,18 +116,32 @@ export function TellerProvider({ children, recipes: library }: { children: React
     [recipes, priceOf],
   );
 
-  const offers = useMemo(() => {
-    if (!now) return [];
-    const all = buildMockOffers(PRODUCTS, now).filter((o) => settings.favoriteStores.includes(o.store));
-    return relateOffersToPlan(all, days);
-  }, [now, days, settings.favoriteStores]);
+  const offers = useMemo(
+    () => relateOffersToPlan(data.offers, days, settings.favoriteStores),
+    [data.offers, days, settings.favoriteStores],
+  );
 
   const value = useMemo<TellerContextValue | null>(
     () =>
       now
-        ? { recipes: library, recipeById, preferences, state, dispatch, now, days, evaluation, offers, priceOf, totalOf }
+        ? {
+            recipes: library,
+            recipeById,
+            preferences,
+            state,
+            dispatch,
+            now,
+            days,
+            evaluation,
+            offers,
+            productById,
+            offersPlz: data.plz,
+            sources: data.sources,
+            priceOf,
+            totalOf,
+          }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, priceOf, totalOf],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, priceOf, totalOf],
   );
 
   return (

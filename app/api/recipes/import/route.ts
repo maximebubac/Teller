@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/lib/db/client";
-import { PRODUCT_BY_ID } from "@/lib/mock/products";
+import { apiError as error, clientIp, guardJsonWrite } from "@/lib/net/api";
 import { RateLimiter } from "@/lib/net/rate-limit";
+import { CATALOG_BY_ID } from "@/lib/prices/catalog";
 import { detectRecipeSource } from "@/lib/recipes/detect-source";
 import { importRecipeFromUrl } from "@/lib/recipes/import-service";
 
@@ -11,26 +12,11 @@ export const runtime = "nodejs";
 const Body = z.object({ url: z.string().trim().min(1).max(2000) });
 const limiter = new RateLimiter(10, 60_000);
 
-function error(status: number, message: string, headers?: HeadersInit) {
-  return NextResponse.json({ ok: false, message }, { status, headers });
-}
-
-/** Gleiche Herkunft erzwingen (Schutz vor Cross-Site-Anfragen). */
-function sameOrigin(req: NextRequest): boolean {
-  const origin = req.headers.get("origin");
-  if (!origin) return true; // z. B. curl oder Server-zu-Server
-  try {
-    return new URL(origin).host === req.headers.get("host");
-  } catch {
-    return false;
-  }
-}
-
 export async function POST(req: NextRequest) {
-  if (!sameOrigin(req)) return error(403, "Anfrage von fremder Seite abgelehnt.");
-  if (!req.headers.get("content-type")?.includes("application/json")) return error(415, "Erwartet JSON.");
+  const guard = guardJsonWrite(req);
+  if (guard) return guard;
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "lokal";
+  const ip = clientIp(req);
   if (!limiter.take(ip)) {
     return error(429, "Zu viele Importe in kurzer Zeit. Bitte gleich noch einmal versuchen.", {
       "retry-after": String(limiter.retryAfter(ip)),
@@ -47,7 +33,7 @@ export async function POST(req: NextRequest) {
     return error(422, `${source.kind === "tiktok" ? "TikTok" : "Instagram"}-Links werden ab Etappe 5 unterstützt.`);
   }
 
-  const result = await importRecipeFromUrl(await getDb(), source.url.toString(), PRODUCT_BY_ID);
+  const result = await importRecipeFromUrl(await getDb(), source.url.toString(), CATALOG_BY_ID);
   if (!result.ok) return error(result.status, result.message);
   return NextResponse.json({
     ok: true,

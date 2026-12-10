@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronLeft, Plus, X } from "lucide-react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { LIMITS } from "@/lib/app/state";
 import { formatEuroCompact } from "@/lib/core/format";
 import { STORE_IDS, STORE_LABEL } from "@/lib/core/stores";
@@ -169,7 +170,15 @@ export function SettingsScreen() {
           );
         })}
       </div>
-      <p className="mt-2.5 px-1 text-[13px] text-ink-3">Für Penny und Kaufland sind die Preise vorerst geschätzt.</p>
+      <p className="mt-2.5 px-1 text-[13px] text-ink-3">Für Penny und Kaufland sind die Normalpreise geschätzt (≈), bis Angebote oder deine Korrekturen sie ersetzen.</p>
+
+      <Link
+        href="/preise"
+        className="mt-4 flex min-h-[56px] items-center justify-between rounded-card bg-card px-5 text-[17px] transition-colors hover:bg-line/60"
+      >
+        Preise prüfen und korrigieren
+        <ChevronRight size={18} strokeWidth={1.8} className="text-ink-3" aria-hidden="true" />
+      </Link>
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Einkaufen bei</h2>
       <ModeChips layoutId="settings-mode" />
@@ -195,7 +204,7 @@ export function SettingsScreen() {
         />
       </Card>
       <p id="plz-hint" className="mt-2.5 px-1 text-[13px] text-ink-3">
-        Für regionale Wochenangebote (ab Etappe 6 mit echten Quellen).
+        Angebote werden je Postleitzahl geladen.
       </p>
     </main>
   );

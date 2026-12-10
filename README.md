@@ -51,7 +51,9 @@ app/              Routen: plan, angebote, entdecken, liste, rezepte/[id], onboar
 components/       UI-Bausteine (ui/) und Screens (screens/)
 lib/core          Typen, Läden, Formatierung (Cent → „62,40 €“), Datum
 lib/planner       Preis-Auswertung je Einkaufsmodus, Tauschen, Konfiguration
-lib/offers        Angebots-Schema, Provider-Interface, MockProvider
+lib/offers        Angebots-Schema (Zod), Quellen, Matching, täglicher Abruf mit Cache
+lib/prices        Produktkatalog, Startpreise, Preisbasis (Rangfolge Korrektur > Altpreis > Startwert)
+lib/data          Lädt Rezepte, Preise und Angebote für die Oberfläche
 lib/recipes       Import: Extraktion (JSON-LD, Microdata, OpenGraph), Zutaten-Parser, Zuordnung zu Produkten
 lib/db            Datenbank (Drizzle + SQLite): Schema, Migrationen, Rezept-Speicher
 lib/net           Sicherer Seitenabruf (keine internen Adressen, Zeit- und Größenlimit), Rate-Limit
@@ -70,3 +72,7 @@ Einkaufsliste echt neu (günstigste Kombination aus max. 2 Läden bzw. genau ein
 Etappe 2: Datenbank und Rezept-Import per Link inkl. Zutaten-Parser (Mengen, Brüche, Spannen, Einheiten,
 Synonyme, Vorrat), „Meine Rezepte“, Löschen importierter Rezepte und Ausschlüsse („ohne Pilze“) in den
 Einstellungen.
+
+Etappe 3: Preisbasis je Laden mit Quelle und Datum (Startwerte, Altpreise aus Prospekten, eigene Korrekturen
+unter Einstellungen → „Preise prüfen und korrigieren“), Angebots-Schnittstelle mit Zod-Prüfung, MockProvider,
+Matching mit Sicherheitswert (unsichere Treffer erst nach Bestätigung), Abruf höchstens einmal täglich je PLZ.

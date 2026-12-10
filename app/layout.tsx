@@ -3,10 +3,11 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import { TellerProvider } from "@/components/teller-provider";
 import { TabBar } from "@/components/tab-bar";
+import { cookies } from "next/headers";
+import { loadAppData, PLZ_COOKIE, sanitizePlz } from "@/lib/data/app-data";
 import { getDb } from "@/lib/db/client";
-import { listRecipes } from "@/lib/db/recipes-repo";
 
-// Rezepte kommen aus der lokalen Datenbank – bei jedem Aufruf frisch, nicht beim Build.
+// Rezepte, Preise und Angebote kommen aus der lokalen Datenbank – bei jedem Aufruf frisch, nicht beim Build.
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
@@ -26,11 +27,12 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const recipes = await listRecipes(await getDb());
+  const plz = sanitizePlz((await cookies()).get(PLZ_COOKIE)?.value);
+  const data = await loadAppData(await getDb(), plz);
   return (
     <html lang="de">
       <body>
-        <TellerProvider recipes={recipes}>
+        <TellerProvider data={data}>
           <div className="mx-auto min-h-dvh w-full max-w-[480px]">{children}</div>
           <TabBar />
         </TellerProvider>

@@ -1,0 +1,31 @@
+import type { Product, Recipe } from "@/lib/core/types";
+import type { Db } from "@/lib/db/client";
+import { listPriceRows } from "@/lib/db/prices-repo";
+import { listRecipes } from "@/lib/db/recipes-repo";
+import { createProviders } from "@/lib/offers/registry";
+import { currentOffers, refreshOffers, type SourceStatus } from "@/lib/offers/service";
+import type { MatchedOffer } from "@/lib/offers/types";
+import { CATALOG } from "@/lib/prices/catalog";
+import { buildProducts, resolvePrices } from "@/lib/prices/price-book";
+
+export const PLZ_COOKIE = "teller_plz";
+export const DEFAULT_PLZ = "10115";
+
+export function sanitizePlz(value: string | undefined): string {
+  return value && /^\d{5}$/.test(value) ? value : DEFAULT_PLZ;
+}
+
+export interface AppData {
+  plz: string;
+  recipes: Recipe[];
+  products: Product[];
+  offers: MatchedOffer[];
+  sources: SourceStatus[];
+}
+
+/** Alles, was die Oberfläche braucht – Angebote höchstens einmal pro Tag und PLZ neu abgerufen. */
+export async function loadAppData(db: Db, plz: string, now = new Date()): Promise<AppData> {
+  const sources = await refreshOffers(db, plz, createProviders(), { now });
+  const [recipes, rows, offers] = await Promise.all([listRecipes(db), listPriceRows(db), currentOffers(db, plz, now)]);
+  return { plz, recipes, products: buildProducts(CATALOG, resolvePrices(rows), offers), offers, sources };
+}
