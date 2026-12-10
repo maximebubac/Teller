@@ -1,9 +1,8 @@
 import type { Ingredient, Recipe } from "@/lib/core/types";
 
 /**
- * Mock-Rezepte für Etappe 1. Quellen sind bewusst Platzhalter (example.com),
- * damit keine echten Seiten oder Creator vorgetäuscht werden.
- * TODO(Etappe 2): durch importierte Rezepte aus der Datenbank ersetzen.
+ * Beispielrezepte: füllen die Datenbank beim ersten Start (Seed) und dienen als Feed-Beispiele ohne KI.
+ * Quellen sind bewusst Platzhalter (example.com), damit keine echten Seiten oder Creator vorgetäuscht werden.
  */
 
 /** Einkaufbare Zutat. `baseQty` ist die Menge in der Basiseinheit des Produkts. */
