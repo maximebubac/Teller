@@ -137,3 +137,9 @@ export async function listOffersByIds(db: Db, plz: string, ids: readonly string[
   const all = await db.select().from(offers).where(eq(offers.plz, plz));
   return all.filter((r) => ids.includes(r.id)).map(fromRow);
 }
+
+/** Alle PLZ, für die schon einmal Angebote geladen wurden (für den täglichen Abruf per Cron). */
+export async function listKnownPlz(db: Db): Promise<string[]> {
+  const rows = await db.selectDistinct({ plz: offerFetches.plz }).from(offerFetches);
+  return rows.map((r) => r.plz).sort();
+}

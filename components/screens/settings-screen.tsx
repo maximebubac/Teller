@@ -22,7 +22,7 @@ import { Stepper } from "../ui/stepper";
  */
 export function SettingsScreen() {
   const router = useRouter();
-  const { state, dispatch, recipes, preferences, planContext, fullPlan, recipeSources } = useTeller();
+  const { state, dispatch, recipes, preferences, planContext, fullPlan, recipeSources, feed } = useTeller();
   const { settings } = state;
   const [plz, setPlz] = useState(settings.plz);
   const [exclusion, setExclusion] = useState("");
@@ -213,6 +213,12 @@ export function SettingsScreen() {
               <span className="min-w-0">
                 <span className="block text-[17px]">{source.label}</span>
                 <span className="block text-[13px] text-ink-3">{source.note}</span>
+                {source.id === "aiSearch" && feed.lastRun && (
+                  <span className="block text-[13px] text-ink-3">
+                    Letzte Suche {feed.lastRun.ranOn}: {feed.lastRun.ok ? `${feed.lastRun.count} Rezepte` : "fehlgeschlagen"}
+                    {feed.lastRun.message ? ` – ${feed.lastRun.message}` : ""}
+                  </span>
+                )}
               </span>
               <span
                 className={`size-2.5 shrink-0 rounded-full ${source.ready ? "bg-save" : "bg-raised"}`}

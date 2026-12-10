@@ -1,5 +1,6 @@
 import type { Product, Recipe } from "@/lib/core/types";
 import type { Db } from "@/lib/db/client";
+import { currentFeed, type FeedInfo } from "@/lib/feed/service";
 import { listPriceRows } from "@/lib/db/prices-repo";
 import { listRecipes } from "@/lib/db/recipes-repo";
 import { createProviders } from "@/lib/offers/registry";
@@ -26,12 +27,15 @@ export interface AppData {
   recipeSources: RecipeSourceStatus[];
   /** Claude-Schlüssel hinterlegt – Beschreibungen können ausgelesen werden */
   aiAvailable: boolean;
+  /** Feed „Gerade viral“: letzte KI-Websuche oder Beispiele */
+  feed: FeedInfo;
 }
 
 /** Alles, was die Oberfläche braucht – Angebote höchstens einmal pro Tag und PLZ neu abgerufen. */
 export async function loadAppData(db: Db, plz: string, now = new Date()): Promise<AppData> {
   const sources = await refreshOffers(db, plz, createProviders(), { now });
   const [recipes, rows, offers] = await Promise.all([listRecipes(db), listPriceRows(db), currentOffers(db, plz, now)]);
+  const feed = await currentFeed(db, recipes, now);
   return {
     plz,
     recipes,
@@ -40,5 +44,6 @@ export async function loadAppData(db: Db, plz: string, now = new Date()): Promis
     sources,
     recipeSources: recipeSourceStatuses(),
     aiAvailable: hasAiKey(),
+    feed,
   };
 }

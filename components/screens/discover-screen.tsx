@@ -26,18 +26,22 @@ const SORT_LABEL: Record<SortKey, string> = { preis: "Preis", angebote: "Angebot
 const SORT_NEXT: Record<SortKey, SortKey> = { preis: "angebote", angebote: "beliebtheit", beliebtheit: "preis" };
 
 export function DiscoverScreen() {
-  const { state, priceOf, recipes } = useTeller();
+  const { state, priceOf, recipeById, feed: feedInfo } = useTeller();
   const { mode } = state.settings;
   const [source, setSource] = useState<SourceFilter>("alle");
   const [sort, setSort] = useState<SortKey>("preis");
   const [adding, setAdding] = useState<Recipe | null>(null);
   const [added, setAdded] = useState<string | null>(null);
 
-  const feed = recipes.filter((r) => r.viral && (source === "alle" || r.source.kind === source))
-    .map((recipe) => ({ recipe, pricing: priceOf(recipe) }))
+  // Reihenfolge des Feeds = Rang der Websuche (bzw. der Beispiele) – Grundlage für „Beliebtheit“
+  const feed = feedInfo.recipeIds
+    .map((id, rank) => ({ recipe: recipeById.get(id), rank }))
+    .filter((e): e is { recipe: Recipe; rank: number } => Boolean(e.recipe))
+    .filter(({ recipe }) => source === "alle" || recipe.source.kind === source)
+    .map(({ recipe, rank }) => ({ recipe, rank, pricing: priceOf(recipe) }))
     .sort((a, b) => {
       if (sort === "angebote") return b.pricing.offerCount - a.pricing.offerCount || a.pricing.perPortionCents - b.pricing.perPortionCents;
-      if (sort === "beliebtheit") return (b.recipe.source.views ?? 0) - (a.recipe.source.views ?? 0);
+      if (sort === "beliebtheit") return (b.recipe.source.views ?? 0) - (a.recipe.source.views ?? 0) || a.rank - b.rank;
       return a.pricing.missingCount - b.pricing.missingCount || a.pricing.perPortionCents - b.pricing.perPortionCents;
     });
 
@@ -92,8 +96,13 @@ export function DiscoverScreen() {
       <p aria-live="polite" className="mt-3 min-h-5 px-1 text-[14px] text-save">
         {added}
       </p>
+      {feed.length === 0 && (
+        <p className="rounded-[14px] bg-card px-4 py-3 text-[15px] text-ink-2">Für diese Quelle ist gerade nichts im Feed.</p>
+      )}
       <p className="mt-1 px-1 text-[13px] text-ink-3">
-        Beispieldaten. Der tägliche Feed per KI-Websuche folgt in Etappe 6.
+        {feedInfo.kind === "ki-websuche" && feedInfo.day
+          ? `Per KI-Websuche gefunden am ${formatDay(feedInfo.day)}. Inhalte stammen aus den verlinkten Originalen.`
+          : "Beispieldaten. Mit Claude-Schlüssel sucht Teller täglich nach Rezepten, die gerade viral sind."}
       </p>
       <DayPickerSheet
         recipeId={adding?.id ?? null}
@@ -232,11 +241,19 @@ export function ImportField({ initialUrl = "", autoStart = false }: { initialUrl
 
 const MY_RECIPES_PREVIEW = 4;
 
+/** „2026-12-10“ → „10.12.“ */
+function formatDay(day: string): string {
+  const [, m, d] = day.split("-");
+  return `${Number(d)}.${Number(m)}.`;
+}
+
 /** Rezeptbibliothek: importierte zuerst, dann mitgelieferte. */
 function MyRecipes() {
-  const { recipes, priceOf } = useTeller();
+  const { recipes, priceOf, state } = useTeller();
   const [expanded, setExpanded] = useState(false);
-  const library = recipes.filter((r) => !r.viral);
+  // Feed-Rezepte gehören nicht zur eigenen Sammlung – außer man hat sie eingeplant.
+  const planned = new Set(state.plan);
+  const library = recipes.filter((r) => !r.viral || planned.has(r.id));
   const visible = expanded ? library : library.slice(0, MY_RECIPES_PREVIEW);
 
   return (

@@ -43,7 +43,7 @@ export function RecipeDetail({
   dayParam: number | null;
 }) {
   const router = useRouter();
-  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext, aiAvailable } = useTeller();
+  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext, aiAvailable, feed } = useTeller();
   const [tab, setTab] = useState<Tab>("zutaten");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -238,6 +238,10 @@ export function RecipeDetail({
             <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
           </a>
         </p>
+
+        {feed.reasons[recipe.id] && (
+          <p className="mt-1 text-[13px] text-ink-3">Laut Websuche: {feed.reasons[recipe.id]}</p>
+        )}
 
         <div className="mt-5">
           <Segmented

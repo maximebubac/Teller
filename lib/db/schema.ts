@@ -139,3 +139,26 @@ export const matchOverrides = sqliteTable("match_overrides", {
   productId: text("product_id"),
   decidedAt: integer("decided_at", { mode: "timestamp_ms" }).notNull(),
 });
+
+/** Täglicher Feed „Gerade viral“ (KI-Websuche): Rezept-IDs mit Rang je Tag */
+export const feedItems = sqliteTable(
+  "feed_items",
+  {
+    day: text("day").notNull(),
+    /** Ohne Fremdschlüssel: saveRecipe ersetzt Rezeptzeilen, das darf den Feed nicht leeren. */
+    recipeId: text("recipe_id").notNull(),
+    rank: integer("rank").notNull(),
+    /** Kurze Begründung der Websuche, z. B. „über 2 Mio. Aufrufe diese Woche“ (nicht überprüft) */
+    reason: text("reason"),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.recipeId] })],
+);
+
+/** Letzter Lauf wiederkehrender Aufgaben (z. B. Viral-Feed), für „höchstens einmal täglich“ */
+export const jobRuns = sqliteTable("job_runs", {
+  job: text("job").primaryKey(),
+  ranOn: text("ran_on").notNull(),
+  ok: integer("ok", { mode: "boolean" }).notNull(),
+  count: integer("count").notNull().default(0),
+  message: text("message"),
+});
