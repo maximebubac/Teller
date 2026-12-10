@@ -79,9 +79,13 @@ zuletzt geladenen Stand. Abhaken funktioniert offline; Angebote, Import und KI b
 
 Wichtig: Installieren und Offline-Betrieb erlauben Browser nur über eine sichere Verbindung (**https**) oder
 auf dem eigenen Rechner (`localhost`). Wer Teller vom Handy aus nutzen will, braucht deshalb einen kleinen
-Server mit https-Adresse – etwa einen Raspberry Pi oder gemieteten Server mit einem Programm wie Caddy, das
-das Zertifikat automatisch besorgt. Im selben WLAN über `http://<IP-des-Rechners>:3000` lässt sich Teller
-zum Ausprobieren öffnen, aber nicht installieren.
+Server mit https-Adresse – etwa einen Raspberry Pi oder gemieteten Server. Die Schritt-für-Schritt-Anleitung
+steht in [docs/server.md](docs/server.md). Im selben WLAN über `http://<IP-des-Rechners>:3000` lässt sich
+Teller zum Ausprobieren öffnen, aber nicht installieren.
+
+**Passwortschutz:** Ist Teller außerhalb deines Rechners erreichbar, setze in `.env.local`
+`TELLER_PASSWORT=…`. Dann fragt Teller einmal pro Gerät nach dem Passwort (90 Tage gültig); ohne Anmeldung
+gibt es weder Seiten noch Daten. Ein neues Passwort meldet alle Geräte ab.
 
 ## Die KI einschalten (optional)
 

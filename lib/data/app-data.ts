@@ -37,6 +37,8 @@ export interface AppData {
   aiAutomation: boolean;
   /** Letzter Lauf der wöchentlichen KI-Rezepte */
   weeklyAi: JobRun | null;
+  /** Mit TELLER_PASSWORT geschützt (Abmelden anbieten) */
+  passwordProtected: boolean;
   /** Vorhandene Sicherungen (Datum, neueste zuerst); null = Sicherung aus */
   backups: string[] | null;
 }
@@ -66,6 +68,7 @@ export async function loadAppData(db: Db, plz: string, now = new Date()): Promis
     feed,
     aiAutomation: aiAutomationEnabled(),
     weeklyAi,
+    passwordProtected: Boolean(process.env.TELLER_PASSWORT?.trim()),
     backups: process.env.TELLER_SICHERUNG?.trim().toLowerCase() === "aus" ? null : backups,
   };
 }

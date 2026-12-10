@@ -54,6 +54,7 @@ interface TellerContextValue {
   aiAvailable: boolean;
   aiAutomation: boolean;
   weeklyAi: JobRun | null;
+  passwordProtected: boolean;
   /** Vorhandene Sicherungen (neueste zuerst); null = abgeschaltet */
   backups: string[] | null;
   feed: FeedInfo;
@@ -228,6 +229,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             aiAutomation: data.aiAutomation,
             weeklyAi: data.weeklyAi,
             backups: data.backups,
+            passwordProtected: data.passwordProtected,
             feed: data.feed,
             priceOf,
             totalOf,
@@ -235,7 +237,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.backups, data.feed, priceOf, totalOf, planContext, fullPlan],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.backups, data.passwordProtected, data.feed, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (

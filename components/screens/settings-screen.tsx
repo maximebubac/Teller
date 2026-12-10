@@ -257,6 +257,7 @@ export function SettingsScreen() {
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Sicherung</h2>
       <BackupInfo />
+      <Logout />
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Rezeptquellen</h2>
       <Card>
@@ -343,5 +344,24 @@ function BackupInfo() {
         Teller-Server und damit auch in der Sicherung. Wiederherstellen: siehe README, Abschnitt „Sicherung“.
       </p>
     </>
+  );
+}
+
+/** Abmelden – nur sichtbar, wenn Teller mit TELLER_PASSWORT geschützt ist. */
+function Logout() {
+  const { passwordProtected } = useTeller();
+  if (!passwordProtected) return null;
+  const logout = async () => {
+    await fetch("/api/anmelden", { method: "DELETE" }).catch(() => null);
+    window.location.assign("/anmelden");
+  };
+  return (
+    <button
+      type="button"
+      onClick={logout}
+      className="mt-4 min-h-11 w-full rounded-card bg-card px-5 text-left text-[17px] text-accent transition hover:bg-line"
+    >
+      Auf diesem Gerät abmelden
+    </button>
   );
 }
