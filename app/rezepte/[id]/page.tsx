@@ -10,10 +10,10 @@ type Search = Promise<{ tag?: string | string[]; neu?: string }>;
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
   const recipe = await getRecipe(await getDb(), id);
-  // TODO(Etappe 7): Next 15 sendet bei notFound() in dieser dynamischen Route wegen Streaming
-  // Status 200 (der Inhalt ist die deutsche 404-Seite). Für eine private App unkritisch.
-  if (!recipe) notFound();
-  return { title: `${recipe.title} · Teller` };
+  // TODO(Betrieb): Für gelöschte Rezepte sendet Next 15 hier HTTP 200 statt 404 (der Inhalt ist die
+  // deutsche „Nicht gefunden“-Seite). Ursache ist nicht der Metadaten-Stream (ohne generateMetadata
+  // getestet) – vermutlich das dynamische Root-Layout. Für eine private App ohne Suchmaschinen unkritisch.
+  return { title: recipe ? `${recipe.title} · Teller` : "Nicht gefunden · Teller" };
 }
 
 export default async function Page({ params, searchParams }: { params: Params; searchParams: Search }) {

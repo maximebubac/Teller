@@ -18,8 +18,7 @@ import { Segmented } from "../ui/segmented";
 import { Stepper } from "../ui/stepper";
 
 /**
- * Einstellungen (zugleich Onboarding-Inhalte).
- * TODO(Etappe 7): geführtes Erst-Onboarding in Schritten.
+ * Einstellungen (zugleich Onboarding: beim ersten Start führt die Begrüßung im Wochenplan hierher).
  */
 export function SettingsScreen() {
   const router = useRouter();

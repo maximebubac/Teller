@@ -62,3 +62,21 @@ describe("Link-Erkennung", () => {
     expect(detectRecipeSource("kein link")).toEqual({ ok: false, reason: "ungueltig" });
   });
 });
+
+describe("Begrüßung", () => {
+  const known = new Set(RECIPES.map((r) => r.id));
+  it("zeigt sie neuen Nutzern, bis sie erledigt ist", () => {
+    const fresh = createInitialState(DEFAULT_PLAN);
+    expect(fresh.welcomeDone).toBe(false);
+    const done = reducer(fresh, { type: "finishWelcome" });
+    expect(done.welcomeDone).toBe(true);
+    expect(reducer(done, { type: "finishWelcome" })).toBe(done);
+  });
+
+  it("gespeicherter Zustand ohne das Feld (bisherige Nutzer) bekommt keine Begrüßung", () => {
+    const old: Record<string, unknown> = { ...createInitialState(DEFAULT_PLAN) };
+    delete old.welcomeDone;
+    expect(parseStoredState(old, known, DEFAULT_PLAN)?.welcomeDone).toBe(true);
+    expect(parseStoredState({ ...old, welcomeDone: false }, known, DEFAULT_PLAN)?.welcomeDone).toBe(false);
+  });
+});

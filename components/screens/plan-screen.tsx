@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowDownRight, SlidersHorizontal } from "lucide-react";
+import { ArrowDownRight, SlidersHorizontal, X } from "lucide-react";
 import { DAY_SHORT, weekLabel } from "@/lib/core/dates";
 import { formatEuro, formatEuroCompact } from "@/lib/core/format";
 import type { Recipe } from "@/lib/core/types";
@@ -69,6 +69,46 @@ export function PlanScreen() {
         title="Diese Woche"
         action={<IconButton icon={SlidersHorizontal} href="/onboarding" label="Einstellungen" />}
       />
+
+      <AnimatePresence initial={false}>
+        {!state.welcomeDone && (
+          <motion.section {...fade} aria-labelledby="willkommen" className="mb-4">
+            <Card className="relative p-5">
+              <button
+                type="button"
+                onClick={() => dispatch({ type: "finishWelcome" })}
+                aria-label="Begrüßung schließen"
+                className="absolute top-2 right-2 flex size-11 items-center justify-center rounded-full text-ink-3 transition-colors hover:text-ink"
+              >
+                <X size={18} strokeWidth={1.8} aria-hidden="true" />
+              </button>
+              <h2 id="willkommen" className="pr-8 text-[20px] font-semibold tracking-[-0.01em]">
+                Willkommen bei Teller
+              </h2>
+              <p className="mt-1.5 text-[15px] leading-snug text-ink-2">
+                Teller plant deine Abendessen für die Woche – passend zu Budget und Wochenangeboten. Stell kurz ein, für wie
+                viele Personen du kochst, wie viel du ausgeben willst und wo du einkaufst.
+              </p>
+              <div className="mt-4 flex gap-2.5">
+                <Link
+                  href="/onboarding"
+                  onClick={() => dispatch({ type: "finishWelcome" })}
+                  className="inline-flex h-11 items-center rounded-full bg-ink px-5 text-[16px] font-semibold text-canvas transition hover:bg-white"
+                >
+                  Einrichten
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => dispatch({ type: "finishWelcome" })}
+                  className="inline-flex h-11 items-center rounded-full bg-line px-5 text-[16px] font-semibold transition hover:bg-raised"
+                >
+                  Später
+                </button>
+              </div>
+            </Card>
+          </motion.section>
+        )}
+      </AnimatePresence>
 
       <Card className="flex items-center gap-4 p-5">
         <BudgetRing ratio={evaluation.totalCents / settings.budgetCents} />

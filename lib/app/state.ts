@@ -26,6 +26,8 @@ export interface AppState {
   swapCursor: number[];
   /** Zähler für „Neu planen“ */
   planSeed: number;
+  /** Begrüßung beim ersten Start erledigt (eingerichtet oder „Später“) */
+  welcomeDone: boolean;
 }
 
 export const DEFAULT_FAVORITES: StoreId[] = ["rewe", "lidl", "aldi", "edeka"];
@@ -47,6 +49,7 @@ export function createInitialState(plan: string[]): AppState {
     checked: {},
     swapCursor: Array(7).fill(0),
     planSeed: 0,
+    welcomeDone: false,
   };
 }
 
@@ -60,6 +63,7 @@ export type Action =
   | { type: "setPlan"; plan: string[]; reseed?: boolean }
   | { type: "toggleChecked"; productId: string }
   | { type: "clearChecked" }
+  | { type: "finishWelcome" }
   | { type: "replace"; state: AppState };
 
 export const LIMITS = {
@@ -127,6 +131,8 @@ export function reducer(state: AppState, action: Action): AppState {
     }
     case "clearChecked":
       return { ...state, checked: {} };
+    case "finishWelcome":
+      return state.welcomeDone ? state : { ...state, welcomeDone: true };
     case "replace":
       return action.state;
   }
@@ -148,6 +154,8 @@ const StoredStateSchema = z.object({
   checked: z.record(z.string(), z.literal(true)).catch({}),
   swapCursor: z.array(z.number()).length(7).catch(Array(7).fill(0)),
   planSeed: z.number().catch(0),
+  // Gespeicherter Zustand ohne das Feld stammt von jemandem, der Teller schon nutzt: keine Begrüßung mehr.
+  welcomeDone: z.boolean().catch(true),
 });
 
 /**
