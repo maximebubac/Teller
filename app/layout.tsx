@@ -3,6 +3,7 @@ import "@fontsource-variable/inter";
 import "./globals.css";
 import { TellerProvider } from "@/components/teller-provider";
 import { TabBar } from "@/components/tab-bar";
+import { Pwa } from "@/components/pwa";
 import { cookies } from "next/headers";
 import { loadAppData, PLZ_COOKIE, sanitizePlz } from "@/lib/data/app-data";
 import { getDb } from "@/lib/db/client";
@@ -16,6 +17,7 @@ export const metadata: Metadata = {
   applicationName: "Teller",
   appleWebApp: { capable: true, title: "Teller", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
+  icons: { apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
@@ -35,6 +37,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <TellerProvider data={data}>
           <div className="mx-auto min-h-dvh w-full max-w-[480px]">{children}</div>
           <TabBar />
+          <Pwa />
         </TellerProvider>
       </body>
     </html>

@@ -3,13 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Share, X } from "lucide-react";
 import { LIMITS } from "@/lib/app/state";
 import { formatEuroCompact } from "@/lib/core/format";
 import { STORE_IDS, STORE_LABEL } from "@/lib/core/stores";
 import { enforcePreferences } from "@/lib/planner/optimizer";
 import type { DietPreference, Preferences } from "@/lib/planner/preferences";
 import { ModeChips } from "../mode-chips";
+import { useInstallState } from "../pwa";
 import { useTeller } from "../teller-provider";
 import { Card } from "../ui/card";
 import { IconButton } from "../ui/icon-button";
@@ -26,6 +27,7 @@ export function SettingsScreen() {
   const { settings } = state;
   const [plz, setPlz] = useState(settings.plz);
   const [exclusion, setExclusion] = useState("");
+  const install = useInstallState();
 
   /** Plan an neue Vorlieben anpassen: unpassende Tage durch den günstigsten passenden Kandidaten ersetzen. */
   const applyPreferences = (prefs: Preferences) => {
@@ -231,6 +233,35 @@ export function SettingsScreen() {
       </Card>
       <p className="mt-2.5 px-1 text-[13px] text-ink-3">
         Ein- und ausschalten über die Datei .env.local (RECIPE_SOURCES, ANTHROPIC_API_KEY, META_OEMBED_TOKEN) – siehe README.
+      </p>
+
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Zum Home-Bildschirm</h2>
+      <Card className="px-5 py-4">
+        {install.kind === "installiert" && <p className="text-[17px]">Teller ist installiert.</p>}
+        {install.kind === "knopf" && (
+          <div className="flex items-center justify-between gap-4">
+            <p className="text-[17px]">Als App installieren</p>
+            <button
+              type="button"
+              onClick={() => void install.install()}
+              className="h-11 shrink-0 rounded-full bg-ink px-5 text-[16px] font-semibold text-canvas transition-opacity hover:opacity-90"
+            >
+              Installieren
+            </button>
+          </div>
+        )}
+        {install.kind === "ios" && (
+          <p className="text-[17px] leading-snug">
+            In Safari unten auf <Share size={17} strokeWidth={1.8} className="inline align-[-2px]" aria-label="Teilen" /> tippen,
+            dann „Zum Home-Bildschirm“.
+          </p>
+        )}
+        {install.kind === "browser-menue" && (
+          <p className="text-[17px] leading-snug">Im Browser-Menü „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.</p>
+        )}
+      </Card>
+      <p className="mt-2.5 px-1 text-[13px] text-ink-3">
+        Wochenplan und Einkaufsliste funktionieren danach auch ohne Netz, z. B. im Supermarkt-Keller.
       </p>
     </main>
   );
