@@ -1,4 +1,5 @@
 import type { Product, Recipe } from "@/lib/core/types";
+import { kickOffBackup, listBackupDates } from "@/lib/db/backup";
 import type { Db } from "@/lib/db/client";
 import { aiAutomationEnabled, kickOffBackgroundJobs } from "@/lib/feed/background";
 import { currentFeed, type FeedInfo } from "@/lib/feed/service";
@@ -36,6 +37,8 @@ export interface AppData {
   aiAutomation: boolean;
   /** Letzter Lauf der wöchentlichen KI-Rezepte */
   weeklyAi: JobRun | null;
+  /** Vorhandene Sicherungen (Datum, neueste zuerst); null = Sicherung aus */
+  backups: string[] | null;
 }
 
 /** Alles, was die Oberfläche braucht – Angebote höchstens einmal pro Tag und PLZ neu abgerufen. */
@@ -48,9 +51,10 @@ export async function loadAppData(db: Db, plz: string, now = new Date()): Promis
     importStatuses(db, plz),
   ]);
   const sources = [...fetched, ...imported];
-  const [feed, weeklyAi] = await Promise.all([currentFeed(db, recipes, now), getJobRun(db, WEEKLY_AI_JOB)]);
+  const [feed, weeklyAi, backups] = await Promise.all([currentFeed(db, recipes, now), getJobRun(db, WEEKLY_AI_JOB), listBackupDates()]);
   // KI-Aufgaben im Hintergrund anstoßen – die Seite wartet nicht darauf
   void kickOffBackgroundJobs(db, plz, now);
+  void kickOffBackup(db, now);
   return {
     plz,
     recipes,
@@ -62,5 +66,6 @@ export async function loadAppData(db: Db, plz: string, now = new Date()): Promis
     feed,
     aiAutomation: aiAutomationEnabled(),
     weeklyAi,
+    backups: process.env.TELLER_SICHERUNG?.trim().toLowerCase() === "aus" ? null : backups,
   };
 }

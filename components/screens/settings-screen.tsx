@@ -255,6 +255,9 @@ export function SettingsScreen() {
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">KI (Claude)</h2>
       <AiSettings />
 
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Sicherung</h2>
+      <BackupInfo />
+
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Rezeptquellen</h2>
       <Card>
         <ul className="divide-y divide-line">
@@ -312,5 +315,33 @@ export function SettingsScreen() {
         Wochenplan und Einkaufsliste funktionieren danach auch ohne Netz, z. B. im Supermarkt-Keller.
       </p>
     </main>
+  );
+}
+
+/** Wöchentliche Sicherung der Datenbank: Zustand und wo sie liegt. */
+function BackupInfo() {
+  const { backups } = useTeller();
+  const date = (iso: string) => iso.split("-").reverse().join(".");
+  return (
+    <>
+      <Card className="px-5 py-4">
+        <p className="text-[17px]">
+          {backups === null
+            ? "Automatische Sicherung ist aus"
+            : backups.length > 0
+              ? `Zuletzt gesichert am ${date(backups[0])}`
+              : "Erste Sicherung folgt beim nächsten Öffnen"}
+        </p>
+        <p className="mt-1 text-[14px] leading-snug text-ink-2">
+          {backups === null
+            ? "Eingeschaltet wird sie, indem du TELLER_SICHERUNG=aus aus der .env.local entfernst."
+            : `Einmal pro Woche legt Teller eine Kopie von Rezepten, gelernten Preisen und Angeboten im Ordner data/sicherungen an. Die letzten 8 bleiben (${backups.length} vorhanden).`}
+        </p>
+      </Card>
+      <p className="mt-2.5 px-1 text-[13px] leading-snug text-ink-3">
+        Plan, Einstellungen, Vorrat und Bewertungen liegen auf diesem Gerät – mit „Haushalt teilen“ zusätzlich auf dem
+        Teller-Server und damit auch in der Sicherung. Wiederherstellen: siehe README, Abschnitt „Sicherung“.
+      </p>
+    </>
   );
 }

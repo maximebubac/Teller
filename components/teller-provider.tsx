@@ -54,6 +54,8 @@ interface TellerContextValue {
   aiAvailable: boolean;
   aiAutomation: boolean;
   weeklyAi: JobRun | null;
+  /** Vorhandene Sicherungen (neueste zuerst); null = abgeschaltet */
+  backups: string[] | null;
   feed: FeedInfo;
   priceOf: (recipe: Recipe) => RecipePricing;
   /** Gesamtpreis eines beliebigen Plans im aktuellen Modus */
@@ -225,6 +227,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             aiAvailable: data.aiAvailable,
             aiAutomation: data.aiAutomation,
             weeklyAi: data.weeklyAi,
+            backups: data.backups,
             feed: data.feed,
             priceOf,
             totalOf,
@@ -232,7 +235,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.feed, priceOf, totalOf, planContext, fullPlan],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.backups, data.feed, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (

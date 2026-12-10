@@ -37,6 +37,8 @@ export default defineConfig({
       // Keine Hintergrund-KI im Test (würde mit dem Platzhalter-Schlüssel nur ins Leere laufen)
       TELLER_KI_AUTOMATIK: "aus",
       CRON_SECRET: "e2e-geheimnis",
+      // Keine Sicherungen in den Projektordner schreiben
+      TELLER_SICHERUNG: "aus",
     },
   },
 });

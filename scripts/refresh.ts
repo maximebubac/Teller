@@ -14,6 +14,9 @@ async function main() {
     }
   }
   const v = result.viral;
+  if (result.backup) {
+    console.log(`Sicherung: ${"error" in result.backup ? `Fehler – ${result.backup.error}` : result.backup.created ? `angelegt (${result.backup.created})` : "diese Woche schon vorhanden"}`);
+  }
   console.log(`Gerade viral: ${v.skipped ? "übersprungen" : v.ok ? `${v.count} Rezepte` : "fehlgeschlagen"}${v.message ? ` – ${v.message}` : ""}`);
 }
 

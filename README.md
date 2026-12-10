@@ -247,6 +247,16 @@ wird mit der Teller-Sammlung gefüllt; neue Versionen der Sammlung werden beim S
 Importe bleiben unberührt). Zum Zurücksetzen die Datei löschen. Ein anderer Ort lässt sich mit
 `DATABASE_URL=file:pfad/zur/datei.db` festlegen. Einstellungen und Wochenplan speichert der Browser.
 
+### Sicherung
+
+Einmal pro Woche legt Teller beim Öffnen (oder per `npm run refresh`) eine Kopie der Datenbank in
+`data/sicherungen/teller-JJJJ-MM-TT.db` an; die letzten 8 bleiben. Sofort sichern: `npm run sicherung`.
+Anderer Ordner (z. B. USB-Stick): `TELLER_SICHERUNG_ORDNER=/mnt/usb/teller` in `.env.local`. Abschalten:
+`TELLER_SICHERUNG=aus`.
+
+Wiederherstellen: Teller beenden (`Strg + C`), `data/teller.db` umbenennen (z. B. in `teller-alt.db`), die
+gewünschte Sicherung nach `data/teller.db` kopieren, Teller wieder starten.
+
 ## Aufbau
 
 ```
