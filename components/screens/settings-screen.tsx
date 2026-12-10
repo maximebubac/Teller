@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Plus, Share, X } from "lucide-react";
 import { LIMITS } from "@/lib/app/state";
@@ -27,6 +27,18 @@ export function SettingsScreen() {
   const [plz, setPlz] = useState(settings.plz);
   const [exclusion, setExclusion] = useState("");
   const install = useInstallState();
+  // Budget, Personen, Mahlzeiten oder Budget-Nutzung geändert → beim Verlassen (egal wie) neu planen
+  const planKey = `${settings.budgetCents}|${settings.persons}|${settings.meals}|${settings.budgetUse}`;
+  const planKeyRef = useRef(planKey);
+  useEffect(() => {
+    planKeyRef.current = planKey;
+  }, [planKey]);
+  useEffect(() => {
+    const initial = planKeyRef.current;
+    return () => {
+      if (planKeyRef.current !== initial) dispatch({ type: "requestReplan" });
+    };
+  }, [dispatch]);
 
   /** Plan an neue Vorlieben anpassen: unpassende Tage durch den günstigsten passenden Kandidaten ersetzen. */
   const applyPreferences = (prefs: Preferences) => {
@@ -95,6 +107,24 @@ export function SettingsScreen() {
           />
         </div>
       </Card>
+
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Budget nutzen</h2>
+      <Segmented
+        label="Budget nutzen"
+        layoutId="settings-budget-use"
+        value={settings.budgetUse}
+        onChange={(budgetUse) => dispatch({ type: "updateSettings", patch: { budgetUse } })}
+        options={[
+          { value: "ausschoepfen", label: "Ausschöpfen" },
+          { value: "sparen", label: "Sparen" },
+        ]}
+      />
+      <p className="mt-2 px-1 text-[14px] leading-snug text-ink-3">
+        {settings.budgetUse === "ausschoepfen"
+          ? "Teller plant bis knapp unter dein Budget – mit Fleisch, Fisch und besseren Zutaten. Zu teuer? Einfach das Budget senken."
+          : "Teller plant so günstig wie möglich und lässt den Rest des Budgets übrig."}{" "}
+        Änderst du Budget, Personen oder diese Wahl, rechnet Teller den Wochenplan danach neu.
+      </p>
 
       <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Ernährung</h2>
       <Segmented

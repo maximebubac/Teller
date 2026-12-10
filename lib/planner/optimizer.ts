@@ -123,7 +123,8 @@ export function optimizePlan(library: readonly Recipe[], ctx: PlanContext, { day
 export function cheapenPlan(plan: readonly Recipe[], library: readonly Recipe[], ctx: PlanContext, preferences: Preferences): OptimizeResult {
   const config = ctx.config ?? plannerConfig;
   const pool = plannablePool(library, preferences);
-  return improve(plan, pool, { ...ctx, keep: plan.map((r) => r.id) }, config.search.maxImprovementRounds);
+  // „Günstiger“ heißt immer: Kosten senken – auch wenn sonst das Budget ausgeschöpft wird.
+  return improve(plan, pool, { ...ctx, budgetUse: "sparen", keep: plan.map((r) => r.id) }, config.search.maxImprovementRounds);
 }
 
 /**

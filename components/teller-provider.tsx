@@ -4,12 +4,14 @@ import { MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
+import { startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { Product, Recipe } from "@/lib/core/types";
 import type { AppData } from "@/lib/data/app-data";
 import { DEFAULT_PLAN } from "@/lib/mock/default-plan";
 import { relateOffersToPlan, type OfferOverview } from "@/lib/offers/plan-relation";
 import type { SourceStatus } from "@/lib/offers/service";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";
+import { optimizePlan } from "@/lib/planner/optimizer";
 import type { Preferences } from "@/lib/planner/preferences";
 import type { PlanContext } from "@/lib/planner/score";
 import type { RecipeSourceStatus } from "@/lib/sources/registry";
@@ -128,9 +130,29 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
       favoriteStores: settings.favoriteStores,
       products: productById,
       budgetCents: settings.budgetCents,
+      budgetUse: settings.budgetUse,
     }),
-    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents],
+    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse],
   );
+
+  // Neue Woche → neuer Plan: nach Budget, Angeboten und Vorlieben, ohne die Gerichte der letzten zwei Wochen.
+  // Läuft kurz nach dem ersten Anzeigen, damit die Seite nicht auf die Rechnung warten muss.
+  const week = now ? toIsoDate(startOfWeek(now)) : null;
+  useEffect(() => {
+    if (!week || state.planWeek === week || library.length < 7) return;
+    const timer = window.setTimeout(() => {
+      const previous = [...(state.planWeek ? state.plan : []), ...state.history.flat()];
+      const result = optimizePlan(library, { ...planContext, previous }, {
+        days: 7,
+        seed: Number(week.replaceAll("-", "")),
+        preferences,
+      });
+      if (result.plan.length === 7) dispatch({ type: "newWeek", week, plan: result.plan.map((r) => r.id) });
+    }, 50);
+    return () => window.clearTimeout(timer);
+    // Nur beim Wochenwechsel; Änderungen an Plan oder Einstellungen lösen keinen Neuplan aus.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [week, state.planWeek]);
   const fullPlan = useMemo(() => state.plan.map(resolve), [state.plan, resolve]);
 
   const days = useMemo(

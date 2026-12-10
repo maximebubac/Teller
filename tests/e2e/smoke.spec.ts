@@ -30,6 +30,34 @@ test("Wochenplan: Budget, Einkaufsmodus und Neu planen", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("Erster Start: Wochenplan wird automatisch berechnet und schöpft das Budget aus", async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto("/plan");
+  // Gespeicherter Stand bekommt die aktuelle Woche, sobald der Planer gerechnet hat
+  await expect
+    .poll(async () => page.evaluate(() => JSON.parse(localStorage.getItem("teller:v1") ?? "{}").planWeek ?? null), {
+      timeout: 15_000,
+    })
+    .toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("teller:v1")!));
+  expect(stored.plan).not.toEqual([
+    "ofengemuese-feta",
+    "linsen-dal",
+    "teriyaki-bowl",
+    "pasta-limone",
+    "lachs-stampf",
+    "chili-sin-carne",
+    "kuerbisrisotto",
+  ]);
+  // Standardbudget 60 €: Plan kostet mindestens 50 € und höchstens 60 €
+  // (Betrag zählt animiert hoch – darum abwarten statt einmal lesen)
+  const total = page.getByText(/^≈?\s?\d+,\d{2}\s?€$/).first();
+  const euros = async () => Number((await total.textContent())!.replace(/[^\d,]/g, "").replace(",", "."));
+  await expect.poll(euros).toBeGreaterThanOrEqual(50);
+  expect(await euros()).toBeLessThanOrEqual(60);
+  expect(errors).toEqual([]);
+});
+
 test("Rezept aus dem Plan öffnen und Zubereitung lesen", async ({ page }) => {
   const errors = collectErrors(page);
   await page.goto("/plan");

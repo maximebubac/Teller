@@ -13,9 +13,31 @@ export const plannerConfig = {
   /** Strafwert für jeden Artikel, den die Ladenkombination nicht führt. */
   missingItemPenaltyCents: 10_000,
 
+  /**
+   * „Budget ausschöpfen“: Zielwert als Anteil des Budgets. Darunter zählt jeder fehlende Cent
+   * wie Kosten im Sparmodus – so wählt der Planer auch Fleisch, Fisch und teurere Zutaten,
+   * statt immer das Billigste. Etwas Luft bleibt für Preisschwankungen im Laden.
+   */
+  budgetTargetShare: 0.95,
+
+  /** Hauptzutaten-Gruppen für Abwechslung: nicht jeden Tag Rind, auch wenn das Budget es hergibt. */
+  proteinGroups: {
+    rind: ["rinderhuefte", "gulasch", "hack"],
+    schwein: ["schweinefilet", "schnitzel", "bratwurst"],
+    gefluegel: ["haehnchen", "haehnchenschenkel", "putenbrust"],
+    fisch: ["lachs", "kabeljau", "thunfisch"],
+    garnelen: ["garnelen"],
+  } as Record<string, readonly string[]>,
+
   weights: {
     /** Jeder Cent über Budget zählt so viel – Budget ist fast eine harte Grenze */
     overBudgetFactor: 4,
+    /** „Ausschöpfen“: jeder Cent unter dem Zielwert */
+    underTargetFactor: 1,
+    /** „Ausschöpfen“: Kosten zwischen Ziel und Budget zählen nur leicht (Gleichstand → günstiger) */
+    costWithinTargetFactor: 0.05,
+    /** „Ausschöpfen“: Anteil der Angebotsersparnis als Bonus – gespartes Geld fließt in bessere Gerichte */
+    offerSavingsFactor: 0.5,
     /** Bonus je Artikel, der im Angebot gekauft wird (zusätzlich zur Ersparnis selbst) */
     offerBonusCents: 40,
     /** Bonus je Produkt, das in mindestens zwei Rezepten verwendet wird */
@@ -26,10 +48,14 @@ export const plannerConfig = {
     adjacentKindPenaltyCents: 400,
     /** Jede weitere Wiederholung einer Gerichtsart über 2× pro Woche */
     repeatedKindPenaltyCents: 200,
+    /** Zweites Gericht derselben Hauptzutaten-Gruppe in einer Woche */
+    sameProteinPenaltyCents: 150,
+    /** Jedes weitere Gericht derselben Gruppe ab dem dritten (zusätzlich) */
+    sameProteinExtraPenaltyCents: 400,
     /** Zutat ohne Preis – Kosten unbekannt */
     unmatchedIngredientPenaltyCents: 150,
-    /** „Neu planen“: Rezept stand schon im bisherigen Plan */
-    previousPlanPenaltyCents: 250,
+    /** „Neu planen“ und neue Woche: Rezept stand schon im bisherigen Plan bzw. in den letzten zwei Wochen */
+    previousPlanPenaltyCents: 500,
     /** „Günstiger“: jeder geänderte Tag kostet etwas, damit nur nötige Tage getauscht werden */
     changePenaltyCents: 120,
   },

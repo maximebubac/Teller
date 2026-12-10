@@ -37,7 +37,7 @@ export function PlanScreen() {
   };
 
   const replan = () => {
-    const previous = days.map((d) => d.recipe.id);
+    const previous = [...days.map((d) => d.recipe.id), ...state.history.flat()];
     const result = optimizePlan(recipes, { ...planContext, previous }, {
       days: settings.meals,
       seed: state.planSeed + 1,

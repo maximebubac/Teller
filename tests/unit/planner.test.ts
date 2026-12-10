@@ -32,10 +32,31 @@ const noAdjacentKind = (p: readonly Recipe[]) => p.slice(1).every((r, i) => r.ki
 
 describe("Bewertungsfunktion", () => {
   it("bestraft Budgetüberschreitung stärker als die Kosten selbst", () => {
-    const relaxed = scorePlan(plan, ctx({ budgetCents: 100_000 }));
-    const tight = scorePlan(plan, ctx({ budgetCents: relaxed.breakdown.costCents - 500 }));
+    const relaxed = scorePlan(plan, ctx({ budgetCents: 100_000, budgetUse: "sparen" }));
+    const tight = scorePlan(plan, ctx({ budgetCents: relaxed.breakdown.costCents - 500, budgetUse: "sparen" }));
     expect(tight.breakdown.overBudgetCents).toBe(500);
     expect(tight.score - relaxed.score).toBe(500 * plannerConfig.weights.overBudgetFactor);
+  });
+
+  it("„Ausschöpfen“ bestraft ungenutztes Budget unter dem Zielwert, „Sparen“ nicht", () => {
+    const cost = scorePlan(plan, ctx()).breakdown.costCents;
+    const budgetCents = Math.ceil((cost + 1000) / plannerConfig.budgetTargetShare);
+    const fill = scorePlan(plan, ctx({ budgetCents }));
+    expect(fill.breakdown.underTargetCents).toBe(Math.round(budgetCents * plannerConfig.budgetTargetShare) - cost);
+    const fillMore = scorePlan(plan, ctx({ budgetCents: budgetCents + 1000 }));
+    expect(fillMore.score).toBeGreaterThan(fill.score);
+    const save = scorePlan(plan, ctx({ budgetCents, budgetUse: "sparen" }));
+    expect(save.breakdown.underTargetCents).toBe(fill.breakdown.underTargetCents); // gleiche Messung …
+    expect(scorePlan(plan, ctx({ budgetCents: budgetCents + 1000, budgetUse: "sparen" })).score).toBe(save.score); // … ohne Strafe
+  });
+
+  it("zählt Hauptzutaten-Gruppen: nicht jeden Tag Rind", () => {
+    const beef = ["hueftsteak-rosmarinkartoffeln", "rumpsteak-champignonrahm", "rindergulasch-kartoffeln"].map(
+      (id) => RECIPE_BY_ID.get(id)!,
+    );
+    const { breakdown } = scorePlan(beef, ctx());
+    expect(breakdown.sameProtein).toBe(2);
+    expect(breakdown.sameProteinExtra).toBe(1);
   });
 
   it("zählt Angebote, geteilte Zutaten und gleiche Gerichtsart an Folgetagen", () => {
@@ -70,6 +91,19 @@ describe("Optimierer – Modus „Alle“", () => {
     expect(e.totalCents).toBeLessThanOrEqual(6000);
     expect(e.stores.length).toBeLessThanOrEqual(plannerConfig.maxStores);
     expect(scorePlan(result.plan, ctx()).score).toBeLessThan(scorePlan(plan, ctx()).score);
+  });
+
+  it("schöpft das Budget aus: knapp unter dem Budget, mit Fleisch oder Fisch", () => {
+    const cost = evaluatePlan(result.plan, 2, "alle", favorites, PRODUCT_BY_ID).totalCents;
+    expect(cost).toBeGreaterThanOrEqual(6000 * 0.9);
+    expect(cost).toBeLessThanOrEqual(6000);
+    expect(result.plan.filter((r) => r.diet.length === 0).length).toBeGreaterThanOrEqual(3);
+  });
+
+  it("„Sparen“ plant deutlich günstiger als „Ausschöpfen“", () => {
+    const thrifty = optimizePlan(RECIPES, ctx({ budgetUse: "sparen" }), { days: 7, seed: 1, preferences: all });
+    const cost = (p: Recipe[]) => evaluatePlan(p, 2, "alle", favorites, PRODUCT_BY_ID).totalCents;
+    expect(cost(thrifty.plan)).toBeLessThan(cost(result.plan) - 1500);
   });
 
   it("nutzt Angebote und geteilte Zutaten", () => {
@@ -130,8 +164,9 @@ describe("Optimierer – Modus „Nur ein Laden“", () => {
   });
 
   it("lässt einen Plan unverändert, der schon passt und günstig ist", () => {
-    const optimal = optimizePlan(RECIPES, ctx(), { days: 7, seed: 1, preferences: all }).plan;
-    expect(ids(cheapenPlan(optimal, RECIPES, ctx(), all).plan)).toEqual(ids(optimal));
+    const thrifty = ctx({ budgetUse: "sparen" });
+    const optimal = optimizePlan(RECIPES, thrifty, { days: 7, seed: 1, preferences: all }).plan;
+    expect(ids(cheapenPlan(optimal, RECIPES, thrifty, all).plan)).toEqual(ids(optimal));
   });
 });
 

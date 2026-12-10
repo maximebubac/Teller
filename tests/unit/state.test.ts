@@ -80,3 +80,44 @@ describe("Begrüßung", () => {
     expect(parseStoredState({ ...old, welcomeDone: false }, known, DEFAULT_PLAN)?.welcomeDone).toBe(false);
   });
 });
+
+describe("Wochenplan und Budget-Nutzung", () => {
+  const known = new Set(RECIPES.map((r) => r.id));
+  const week1 = RECIPES.slice(20, 27).map((r) => r.id);
+  const week2 = RECIPES.slice(30, 37).map((r) => r.id);
+  const week3 = RECIPES.slice(40, 47).map((r) => r.id);
+
+  it("neue Woche: neuer Plan, leere Einkaufsliste, Verlauf der letzten zwei Wochen", () => {
+    let s = reducer(createInitialState(DEFAULT_PLAN), { type: "toggleChecked", productId: "hack" });
+    s = reducer(s, { type: "newWeek", week: "2026-12-07", plan: week1 });
+    expect(s.plan).toEqual(week1);
+    expect(s.checked).toEqual({});
+    expect(s.history).toEqual([]); // Startplan zählt nicht
+    s = reducer(s, { type: "newWeek", week: "2026-12-14", plan: week2 });
+    s = reducer(s, { type: "newWeek", week: "2026-12-21", plan: week3 });
+    expect(s.history).toEqual([week2, week1]);
+    expect(reducer(s, { type: "newWeek", week: "2026-12-21", plan: week1 })).toBe(s); // gleiche Woche: nichts tun
+  });
+
+  it("„Neu berechnen“ nach Einstellungs-Änderung gibt die Woche wieder frei", () => {
+    const s = reducer(createInitialState(DEFAULT_PLAN), { type: "newWeek", week: "2026-12-07", plan: week1 });
+    const again = reducer(s, { type: "requestReplan" });
+    expect(again.planWeek).toBeNull();
+    expect(reducer(again, { type: "newWeek", week: "2026-12-07", plan: week2 }).history).toEqual(s.history);
+  });
+
+  it("Standard ist „Ausschöpfen“; alte Speicherstände planen einmal neu", () => {
+    expect(createInitialState(DEFAULT_PLAN).settings.budgetUse).toBe("ausschoepfen");
+    const old = JSON.parse(JSON.stringify(createInitialState(DEFAULT_PLAN)));
+    delete old.settings.budgetUse;
+    delete old.planWeek;
+    delete old.history;
+    const parsed = parseStoredState(old, known, DEFAULT_PLAN)!;
+    expect(parsed.settings.budgetUse).toBe("ausschoepfen");
+    expect(parsed.planWeek).toBeNull();
+    expect(parsed.history).toEqual([]);
+    const saved = { ...old, planWeek: "2026-12-07", history: [week1], settings: { ...old.settings, budgetUse: "sparen" } };
+    expect(parseStoredState(saved, known, DEFAULT_PLAN)).toMatchObject({ planWeek: "2026-12-07", history: [week1] });
+    expect(parseStoredState(saved, known, DEFAULT_PLAN)?.settings.budgetUse).toBe("sparen");
+  });
+});

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { STORE_IDS, type ShoppingMode, type StoreId } from "@/lib/core/stores";
 import type { DietPreference } from "@/lib/planner/preferences";
+import type { BudgetUse } from "@/lib/planner/score";
 
 export interface Settings {
   budgetCents: number;
@@ -13,6 +14,8 @@ export interface Settings {
   mode: ShoppingMode;
   /** Zutaten, die nicht vorkommen sollen */
   exclusions: string[];
+  /** Budget ausschöpfen (auch Fleisch und Teureres) oder möglichst sparen */
+  budgetUse: BudgetUse;
 }
 
 export interface AppState {
@@ -28,7 +31,14 @@ export interface AppState {
   planSeed: number;
   /** Begrüßung beim ersten Start erledigt (eingerichtet oder „Später“) */
   welcomeDone: boolean;
+  /** Montag (YYYY-MM-DD) der Woche, für die der Plan berechnet wurde; null = noch nie */
+  planWeek: string | null;
+  /** Pläne der letzten Wochen (neueste zuerst) – damit sich Gerichte nicht schnell wiederholen */
+  history: string[][];
 }
+
+/** So viele vergangene Wochen meidet der automatische Wochenplan. */
+export const HISTORY_WEEKS = 2;
 
 export const DEFAULT_FAVORITES: StoreId[] = ["rewe", "lidl", "aldi", "edeka"];
 
@@ -44,12 +54,15 @@ export function createInitialState(plan: string[]): AppState {
       plz: "10115",
       mode: "alle",
       exclusions: [],
+      budgetUse: "ausschoepfen",
     },
     plan: [...plan],
     checked: {},
     swapCursor: Array(7).fill(0),
     planSeed: 0,
     welcomeDone: false,
+    planWeek: null,
+    history: [],
   };
 }
 
@@ -64,6 +77,9 @@ export type Action =
   | { type: "toggleChecked"; productId: string }
   | { type: "clearChecked" }
   | { type: "finishWelcome" }
+  | { type: "newWeek"; week: string; plan: string[] }
+  /** Plan der laufenden Woche mit den aktuellen Einstellungen neu berechnen lassen (z. B. nach Budget-Änderung) */
+  | { type: "requestReplan" }
   | { type: "replace"; state: AppState };
 
 export const LIMITS = {
@@ -133,6 +149,21 @@ export function reducer(state: AppState, action: Action): AppState {
       return { ...state, checked: {} };
     case "finishWelcome":
       return state.welcomeDone ? state : { ...state, welcomeDone: true };
+    case "requestReplan":
+      return state.planWeek === null ? state : { ...state, planWeek: null };
+    case "newWeek": {
+      if (state.planWeek === action.week || action.plan.length !== 7) return state;
+      // Erster automatischer Plan: der Startplan zählt nicht als „schon gegessen“
+      const history = state.planWeek ? [state.plan, ...state.history].slice(0, HISTORY_WEEKS) : state.history;
+      return {
+        ...state,
+        plan: [...action.plan],
+        planWeek: action.week,
+        history,
+        checked: {},
+        swapCursor: Array(7).fill(0),
+      };
+    }
     case "replace":
       return action.state;
   }
@@ -149,6 +180,7 @@ const StoredStateSchema = z.object({
     plz: z.string().regex(/^\d{5}$/).catch("10115"),
     mode: z.union([z.literal("alle"), z.enum(STORE_IDS)]).catch("alle"),
     exclusions: z.array(z.string().max(40)).max(20).catch([]),
+    budgetUse: z.enum(["ausschoepfen", "sparen"]).catch("ausschoepfen"),
   }),
   plan: z.array(z.string()).length(7),
   checked: z.record(z.string(), z.literal(true)).catch({}),
@@ -156,6 +188,13 @@ const StoredStateSchema = z.object({
   planSeed: z.number().catch(0),
   // Gespeicherter Zustand ohne das Feld stammt von jemandem, der Teller schon nutzt: keine Begrüßung mehr.
   welcomeDone: z.boolean().catch(true),
+  // Ohne Feld (ältere Version): einmal neu planen, damit nicht jede Woche dasselbe kommt
+  planWeek: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable()
+    .catch(null),
+  history: z.array(z.array(z.string()).max(7)).max(HISTORY_WEEKS).catch([]),
 });
 
 /**

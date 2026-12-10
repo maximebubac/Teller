@@ -14,6 +14,8 @@ export interface PlanContext {
   favoriteStores: readonly StoreId[];
   products: ProductLookup;
   budgetCents: number;
+  /** „ausschoepfen“ (Standard): Budget möglichst nutzen · „sparen“: so günstig wie möglich */
+  budgetUse?: BudgetUse;
   config?: PlannerConfig;
   /** Bisheriger Plan („Neu planen“ soll Neues bringen) */
   previous?: readonly string[];
@@ -21,15 +23,23 @@ export interface PlanContext {
   keep?: readonly string[];
 }
 
+export type BudgetUse = "ausschoepfen" | "sparen";
+
 export interface ScoreBreakdown {
   costCents: number;
   overBudgetCents: number;
+  /** „Ausschöpfen“: so viel fehlt bis zum Zielwert */
+  underTargetCents: number;
   offers: number;
   shared: number;
   wasteCents: number;
   extraStores: number;
   adjacentSameKind: number;
   repeatedKind: number;
+  /** Gerichte über dem ersten je Hauptzutaten-Gruppe (Rind, Geflügel …) */
+  sameProtein: number;
+  /** davon ab dem dritten Gericht einer Gruppe */
+  sameProteinExtra: number;
   unmatched: number;
   missing: number;
   fromPrevious: number;
@@ -61,6 +71,13 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
     kindCount.set(r.kind, (kindCount.get(r.kind) ?? 0) + 1);
   });
   const repeatedKind = [...kindCount.values()].reduce((s, n) => s + Math.max(0, n - 2), 0);
+  let sameProtein = 0;
+  let sameProteinExtra = 0;
+  for (const ids of Object.values(config.proteinGroups)) {
+    const n = plan.filter((r) => r.ingredients.some((i) => i.productId && ids.includes(i.productId))).length;
+    sameProtein += Math.max(0, n - 1);
+    sameProteinExtra += Math.max(0, n - 2);
+  }
   const unmatched = plan.reduce((s, r) => s + r.ingredients.filter((i) => !i.pantry && !i.productId).length, 0);
   const previous = new Set(ctx.previous ?? []);
   const fromPrevious = plan.filter((r) => previous.has(r.id)).length;
@@ -69,20 +86,31 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
   const breakdown: ScoreBreakdown = {
     costCents: evaluation.totalCents,
     overBudgetCents: Math.max(0, evaluation.totalCents - ctx.budgetCents),
+    underTargetCents: Math.max(0, Math.round(ctx.budgetCents * config.budgetTargetShare) - evaluation.totalCents),
     offers,
     shared,
     wasteCents: Math.round(wasteCents),
     extraStores: Math.max(0, evaluation.stores.length - 1),
     adjacentSameKind,
     repeatedKind,
+    sameProtein,
+    sameProteinExtra,
     unmatched,
     missing: evaluation.missing.length,
     fromPrevious,
     changed,
   };
 
+  // Sparen: jeder Cent zählt. Ausschöpfen: Abstand zum Zielwert zählt, Kosten darüber nur leicht.
+  const costTerm =
+    (ctx.budgetUse ?? "ausschoepfen") === "sparen"
+      ? breakdown.costCents
+      : breakdown.underTargetCents * w.underTargetFactor +
+        breakdown.costCents * w.costWithinTargetFactor -
+        evaluation.savedCents * w.offerSavingsFactor;
+
   const score =
-    breakdown.costCents +
+    costTerm +
     breakdown.overBudgetCents * w.overBudgetFactor -
     offers * w.offerBonusCents -
     shared * w.sharedIngredientBonusCents +
@@ -90,6 +118,8 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
     breakdown.extraStores * config.extraStorePenaltyCents +
     adjacentSameKind * w.adjacentKindPenaltyCents +
     repeatedKind * w.repeatedKindPenaltyCents +
+    sameProtein * w.sameProteinPenaltyCents +
+    sameProteinExtra * w.sameProteinExtraPenaltyCents +
     unmatched * w.unmatchedIngredientPenaltyCents +
     breakdown.missing * config.missingItemPenaltyCents +
     fromPrevious * w.previousPlanPenaltyCents +

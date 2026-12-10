@@ -152,8 +152,10 @@ export function aggregateNeeds(
   return needs;
 }
 
+const qtyFormat = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 });
+
 function formatQty(value: number): string {
-  return new Intl.NumberFormat("de-DE", { maximumFractionDigits: 2 }).format(value);
+  return qtyFormat.format(value);
 }
 
 /** Sammelt Zutaten ohne Produkt (und ohne Vorrat) – gleichnamige werden zusammengefasst. */
@@ -177,16 +179,19 @@ export function collectExtras(recipes: readonly Recipe[], persons: number): Extr
   }));
 }
 
+type Needs = ReturnType<typeof aggregateNeeds>;
+
 export function evaluateForStores(
   recipes: readonly Recipe[],
   persons: number,
   stores: readonly StoreId[],
   products: ProductLookup,
+  needs: Needs = aggregateNeeds(recipes, persons),
 ): PlanEvaluation {
   const items: ListItem[] = [];
   const missing: MissingItem[] = [];
 
-  for (const [productId, need] of aggregateNeeds(recipes, persons)) {
+  for (const [productId, need] of needs) {
     const product = products.get(productId);
     if (!product) {
       missing.push({ productId, name: productId, recipeIds: need.recipeIds });
@@ -253,12 +258,32 @@ export function storeCombinations(stores: readonly StoreId[], maxSize: number): 
   return result;
 }
 
-function combinationScore(evaluation: PlanEvaluation, config: PlannerConfig): number {
-  return (
-    evaluation.totalCents +
-    Math.max(0, evaluation.stores.length - 1) * config.extraStorePenaltyCents +
-    evaluation.missing.length * config.missingItemPenaltyCents
-  );
+/**
+ * Schnelle Bewertung einer Ladenkombination (nur Summe, fehlende Artikel, genutzte Läden) –
+ * dieselbe Rechnung wie `evaluateForStores`, aber ohne Liste. Der Planer ruft das tausendfach auf.
+ */
+function combinationScore(
+  needs: Needs,
+  stores: readonly StoreId[],
+  products: ProductLookup,
+  config: PlannerConfig,
+): { score: number; storeCount: number } {
+  let total = 0;
+  let missing = 0;
+  const used = new Set<StoreId>();
+  for (const [productId, need] of needs) {
+    const product = products.get(productId);
+    const choice = product ? cheapestIn(product, stores, need.qty) : null;
+    if (!choice) {
+      missing++;
+      continue;
+    }
+    total += packsNeeded(need.qty, choice.packAmount) * choice.packCents;
+    used.add(choice.store);
+  }
+  const score =
+    total + Math.max(0, used.size - 1) * config.extraStorePenaltyCents + missing * config.missingItemPenaltyCents;
+  return { score, storeCount: used.size };
 }
 
 /**
@@ -276,20 +301,19 @@ export function evaluatePlan(
 ): PlanEvaluation {
   if (mode !== "alle") return evaluateForStores(recipes, persons, [mode], products);
 
-  let best: PlanEvaluation | null = null;
+  const needs = aggregateNeeds(recipes, persons);
+  let best: StoreId[] | null = null;
   let bestScore = Infinity;
+  let bestStores = Infinity;
   for (const combo of storeCombinations(favoriteStores, config.maxStores)) {
-    const evaluation = evaluateForStores(recipes, persons, combo, products);
-    const score = combinationScore(evaluation, config);
-    if (
-      score < bestScore ||
-      (score === bestScore && best && evaluation.stores.length < best.stores.length)
-    ) {
-      best = evaluation;
+    const { score, storeCount } = combinationScore(needs, combo, products, config);
+    if (score < bestScore || (score === bestScore && storeCount < bestStores)) {
+      best = combo;
       bestScore = score;
+      bestStores = storeCount;
     }
   }
-  return best ?? evaluateForStores(recipes, persons, [], products);
+  return evaluateForStores(recipes, persons, best ?? [], products, needs);
 }
 
 export interface IngredientPrice {
