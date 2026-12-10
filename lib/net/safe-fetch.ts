@@ -1,14 +1,14 @@
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { BlockedAddressError, createPinnedFetch } from "./pinned-fetch";
 
 /**
  * Ruft eine vom Nutzer eingegebene Seite sicher ab (Schutz vor SSRF):
  * nur http/https auf Standard-Ports, keine privaten oder lokalen Adressen (auch nach Weiterleitungen),
  * Zeitlimit, Größenlimit, nur HTML.
  *
- * Bekannte Grenze: Zwischen DNS-Prüfung und Verbindungsaufbau könnte ein Angreifer den DNS-Eintrag
- * wechseln (DNS-Rebinding). TODO(Etappe 6): Verbindung über einen Agent mit geprüftem `lookup`
- * aufbauen, sobald echte Quellen angebunden werden.
+ * DNS-Rebinding: Der Abruf läuft über `createPinnedFetch`, der die Adresse beim Verbindungsaufbau
+ * prüft – dieselbe Auflösung, mit der auch verbunden wird. Die Vorabprüfung bleibt für klare Meldungen.
  */
 
 export type FetchErrorCode =
@@ -150,10 +150,12 @@ export interface FetchedPage {
   html: string;
 }
 
+const pinnedFetch = createPinnedFetch(isPrivateAddress);
+
 export async function fetchPage(input: string, options: FetchPageOptions = {}): Promise<FetchedPage> {
   const { timeoutMs = 10_000, maxBytes = 3 * 1024 * 1024, maxRedirects = 5 } = options;
   const resolve = options.resolve ?? defaultResolve;
-  const doFetch = options.fetchImpl ?? fetch;
+  const doFetch = options.fetchImpl ?? pinnedFetch;
   const signal = AbortSignal.timeout(timeoutMs);
 
   let url = assertPublicUrlShape(input);
@@ -172,6 +174,9 @@ export async function fetchPage(input: string, options: FetchPageOptions = {}): 
       });
     } catch (error) {
       if (signal.aborted) throw new FetchPageError("zeitueberschreitung", "Die Seite hat zu lange nicht geantwortet.");
+      if (error instanceof BlockedAddressError || (error as { code?: string }).code === "EBLOCKED") {
+        throw new FetchPageError("nicht-erlaubt", "Die Seite zeigt auf eine private Adresse.");
+      }
       throw new FetchPageError("netzwerk", `Die Seite war nicht erreichbar (${(error as Error).message}).`);
     }
 
