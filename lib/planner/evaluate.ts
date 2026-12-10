@@ -13,6 +13,10 @@ export interface PriceChoice {
   store: StoreId;
   /** Bezahlter Preis pro Packung (Angebot, falls vorhanden) */
   packCents: number;
+  /** Packungsgröße in Basiseinheit – beim Angebot ggf. abweichend vom Katalog */
+  packAmount: number;
+  packLabel: string;
+  /** Normalpreis für dieselbe Packungsgröße */
   regularCents: number;
   isOffer: boolean;
   estimated: boolean;
@@ -21,22 +25,46 @@ export interface PriceChoice {
 export function priceAt(product: Product, store: StoreId): PriceChoice | null {
   const price = product.prices[store];
   if (!price) return null;
-  const isOffer = price.offerCents !== undefined && price.offerCents < price.regularCents;
+  const offerAmount = price.offerPack?.amount ?? product.pack.amount;
+  const regularForOfferPack = Math.round((price.regularCents / product.pack.amount) * offerAmount);
+  const isOffer = price.offerCents !== undefined && price.offerCents < regularForOfferPack;
+  if (!isOffer) {
+    return {
+      store,
+      packCents: price.regularCents,
+      packAmount: product.pack.amount,
+      packLabel: product.pack.label,
+      regularCents: price.regularCents,
+      isOffer: false,
+      estimated: Boolean(price.estimated),
+    };
+  }
   return {
     store,
-    packCents: isOffer ? price.offerCents! : price.regularCents,
-    regularCents: price.regularCents,
-    isOffer,
-    estimated: Boolean(price.estimated) && !isOffer,
+    packCents: price.offerCents!,
+    packAmount: offerAmount,
+    packLabel: price.offerPack?.label ?? product.pack.label,
+    regularCents: regularForOfferPack,
+    isOffer: true,
+    estimated: false,
   };
 }
 
-/** Günstigster Packungspreis innerhalb der erlaubten Läden (bei Gleichstand: erster Laden). */
-export function cheapestIn(product: Product, stores: readonly StoreId[]): PriceChoice | null {
+/** Kosten für eine benötigte Menge (ganze Packungen) – ohne Menge: Grundpreis */
+function costFor(choice: PriceChoice, needed?: number): number {
+  if (needed === undefined) return choice.packCents / choice.packAmount;
+  return packsNeeded(needed, choice.packAmount) * choice.packCents;
+}
+
+/**
+ * Günstigster Laden innerhalb der erlaubten Läden. Mit `needed` zählen die tatsächlichen
+ * Kosten in ganzen Packungen, sonst der Grundpreis. Gleichstand: erster Laden.
+ */
+export function cheapestIn(product: Product, stores: readonly StoreId[], needed?: number): PriceChoice | null {
   let best: PriceChoice | null = null;
   for (const store of stores) {
     const choice = priceAt(product, store);
-    if (choice && (!best || choice.packCents < best.packCents)) best = choice;
+    if (choice && (!best || costFor(choice, needed) < costFor(best, needed))) best = choice;
   }
   return best;
 }
@@ -47,10 +75,12 @@ export function packsNeeded(needed: number, packAmount: number): number {
   return Math.ceil(needed / packAmount - 1e-9);
 }
 
-export function quantityLabel(product: Product, packs: number): string {
-  if (packs === 1) return product.pack.label;
-  if (product.pack.noun) return `${packs} ${product.pack.noun[1]}`;
-  return `${packs} × ${product.pack.label}`;
+export function quantityLabel(product: Product, packs: number, choice?: Pick<PriceChoice, "packAmount" | "packLabel">): string {
+  const catalogPack = !choice || choice.packAmount === product.pack.amount;
+  const label = choice?.packLabel ?? product.pack.label;
+  if (packs === 1) return label;
+  if (catalogPack && product.pack.noun) return `${packs} ${product.pack.noun[1]}`;
+  return `${packs} × ${label}`;
 }
 
 export interface ListItem {
@@ -159,19 +189,19 @@ export function evaluateForStores(
       missing.push({ productId, name: productId, recipeIds: need.recipeIds });
       continue;
     }
-    const choice = cheapestIn(product, stores);
+    const choice = cheapestIn(product, stores, need.qty);
     if (!choice) {
       missing.push({ productId, name: product.name, recipeIds: need.recipeIds });
       continue;
     }
-    const packs = packsNeeded(need.qty, product.pack.amount);
+    const packs = packsNeeded(need.qty, choice.packAmount);
     items.push({
       productId,
       name: product.name,
       aisle: product.aisle,
       store: choice.store,
       packs,
-      quantityLabel: quantityLabel(product, packs),
+      quantityLabel: quantityLabel(product, packs, choice),
       totalCents: packs * choice.packCents,
       savedCents: choice.isOffer ? packs * (choice.regularCents - choice.packCents) : 0,
       isOffer: choice.isOffer,
@@ -303,7 +333,7 @@ export function priceRecipe(
       return { cents: null, isOffer: false, estimated: false, pantry: false, unavailable: true, unmatched: false };
     }
     return {
-      cents: Math.round(((ing.baseQty * factor) / product.pack.amount) * choice.packCents),
+      cents: Math.round(((ing.baseQty * factor) / choice.packAmount) * choice.packCents),
       store: choice.store,
       isOffer: choice.isOffer,
       estimated: choice.estimated || Boolean(ing.qtyEstimated),

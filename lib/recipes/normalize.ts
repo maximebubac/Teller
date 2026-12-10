@@ -1,4 +1,4 @@
-import type { Ingredient, Product } from "@/lib/core/types";
+import type { CatalogProduct, Ingredient } from "@/lib/core/types";
 import { DESCRIPTORS, INGREDIENTS, type IngredientInfo } from "./ingredient-knowledge";
 import type { ParsedIngredient } from "./ingredient-parser";
 import { CONTAINER_UNITS, VOLUME_TO_ML, WEIGHT_TO_G } from "./units";
@@ -110,7 +110,7 @@ export function matchIngredient(name: string): IngredientMatch | null {
 }
 
 /** Rechnet eine Rezeptmenge in die Basiseinheit des Produkts um; null = nicht möglich. */
-export function toBaseQty(amount: number, unit: string, info: IngredientInfo, product: Product): number | null {
+export function toBaseQty(amount: number, unit: string, info: IngredientInfo, product: CatalogProduct): number | null {
   const special = info.unitAmounts?.[unit];
   if (unit && special !== undefined) return amount * special;
   if (!unit || unit === "Stück") {
@@ -136,7 +136,7 @@ export function toBaseQty(amount: number, unit: string, info: IngredientInfo, pr
   }
 }
 
-export type ProductLookup = ReadonlyMap<string, Product>;
+export type ProductLookup = ReadonlyMap<string, CatalogProduct>;
 
 /** Macht aus einer geparsten Zeile eine planbare Zutat (Produkt, Basismenge, Vorrat). */
 export function normalizeIngredient(parsed: ParsedIngredient, products: ProductLookup): Ingredient {

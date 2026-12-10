@@ -24,16 +24,28 @@ export const AISLE_LABEL: Record<AisleId, string> = Object.fromEntries(
   AISLES.map((a) => [a.id, a.label]),
 ) as Record<AisleId, string>;
 
+export type PriceSource = "startwert" | "angebot" | "korrektur";
+
 export interface StorePrice {
   /** Normalpreis pro Packung in Cent. */
   regularCents: number;
-  /** Aktueller Angebotspreis pro Packung in Cent, falls vorhanden. */
+  /** Aktueller Angebotspreis in Cent (für `offerPack`, sonst für die Katalogpackung). */
   offerCents?: number;
-  /** true = Preis ist geschätzt (kein gesehener Laden- oder Angebotspreis). */
+  /** Angebot in anderer Packungsgröße als im Katalog (z. B. 600 g statt 1 kg). */
+  offerPack?: { amount: number; label: string };
+  /** Angebot, aus dem `offerCents` stammt */
+  offerId?: string;
+  /** true = Normalpreis ist geschätzt (kein gesehener Laden- oder Angebotspreis). */
   estimated?: boolean;
+  /** Herkunft des Normalpreises, z. B. „Teller-Richtwert“ oder „Altpreis aus Lidl-Prospekt“ */
+  source?: PriceSource;
+  sourceLabel?: string;
+  /** YYYY-MM-DD */
+  observedAt?: string;
 }
 
-export interface Product {
+/** Katalogeintrag ohne Preise */
+export interface CatalogProduct {
   id: string;
   name: string;
   aisle: AisleId;
@@ -45,6 +57,10 @@ export interface Product {
     /** Zählwort für Mehrfach-Packungen, z. B. ["Dose", "Dosen"] */
     noun?: readonly [string, string];
   };
+}
+
+/** Katalogeintrag mit den aktuell gültigen Preisen je Laden */
+export interface Product extends CatalogProduct {
   prices: Partial<Record<StoreId, StorePrice>>;
 }
 
