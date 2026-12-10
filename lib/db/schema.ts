@@ -28,6 +28,8 @@ export const recipes = sqliteTable(
     tint: text("tint"),
     viral: integer("viral", { mode: "boolean" }).notNull().default(false),
     imported: integer("imported", { mode: "boolean" }).notNull().default(false),
+    /** Beschreibung des Social-Beitrags (für erneutes Auslesen) */
+    sourceCaption: text("source_caption"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
   },
   (t) => [index("recipes_source_url_idx").on(t.sourceUrl)],
@@ -52,6 +54,8 @@ export const recipeIngredients = sqliteTable(
     pantry: integer("pantry", { mode: "boolean" }).notNull().default(false),
     matchConfidence: real("match_confidence"),
     qtyEstimated: integer("qty_estimated", { mode: "boolean" }).notNull().default(false),
+    /** Menge stand nicht in der Quelle, sondern ist ein KI-Vorschlag */
+    qtySuggested: integer("qty_suggested", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [index("recipe_ingredients_recipe_idx").on(t.recipeId)],
 );

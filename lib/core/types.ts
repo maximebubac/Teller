@@ -86,6 +86,8 @@ export interface Ingredient {
   matchConfidence?: number;
   /** Menge war nicht angegeben oder nicht umrechenbar und wurde geschätzt */
   qtyEstimated?: boolean;
+  /** Menge stand nicht in der Quelle – Vorschlag der KI, bis der Nutzer sie bestätigt */
+  qtySuggested?: boolean;
 }
 
 export type Diet = "vegetarisch" | "vegan";
@@ -120,6 +122,8 @@ export interface Recipe {
   /** „unvollständig“, wenn Zutaten oder Schritte fehlen */
   status?: RecipeStatus;
   viral?: boolean;
+  /** Beschreibung des TikTok-/Instagram-Beitrags, aus der das Rezept gelesen wurde */
+  caption?: string;
   ingredients: Ingredient[];
   steps: string[];
 }

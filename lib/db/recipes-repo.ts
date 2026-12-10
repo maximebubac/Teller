@@ -15,6 +15,7 @@ function toIngredient(row: IngredientRow): Ingredient {
   if (row.raw) ing.raw = row.raw;
   if (row.matchConfidence !== null) ing.matchConfidence = row.matchConfidence;
   if (row.qtyEstimated) ing.qtyEstimated = true;
+  if (row.qtySuggested) ing.qtySuggested = true;
   return ing;
 }
 
@@ -39,6 +40,7 @@ function toRecipe(row: RecipeRow, ingredients: IngredientRow[], steps: { text: s
   if (row.tint) recipe.tint = row.tint;
   if (row.viral) recipe.viral = true;
   if (row.imported) recipe.imported = true;
+  if (row.sourceCaption) recipe.caption = row.sourceCaption;
   return recipe;
 }
 
@@ -99,6 +101,7 @@ export async function saveRecipe(db: Db, recipe: Recipe, createdAt = new Date())
     tint: recipe.tint ?? null,
     viral: Boolean(recipe.viral),
     imported: Boolean(recipe.imported),
+    sourceCaption: recipe.caption ?? null,
     createdAt,
   };
   const ingredientRows = recipe.ingredients.map((ing, position) => ({
@@ -115,6 +118,7 @@ export async function saveRecipe(db: Db, recipe: Recipe, createdAt = new Date())
     pantry: Boolean(ing.pantry),
     matchConfidence: ing.matchConfidence ?? null,
     qtyEstimated: Boolean(ing.qtyEstimated),
+    qtySuggested: Boolean(ing.qtySuggested),
   }));
   const stepRows = recipe.steps.map((text, position) => ({ recipeId: recipe.id, position, text }));
 
@@ -143,5 +147,17 @@ export async function deleteImportedRecipe(db: Db, id: string): Promise<boolean>
     db.delete(recipeSteps).where(eq(recipeSteps.recipeId, id)),
     db.delete(recipes).where(eq(recipes.id, id)),
   ]);
+  return true;
+}
+
+/** Speichert Änderungen an einem importierten Rezept; Reihenfolge (Importzeitpunkt) bleibt erhalten. */
+export async function updateImportedRecipe(db: Db, recipe: Recipe): Promise<boolean> {
+  const [row] = await db
+    .select({ createdAt: recipes.createdAt })
+    .from(recipes)
+    .where(and(eq(recipes.id, recipe.id), eq(recipes.imported, true)))
+    .limit(1);
+  if (!row) return false;
+  await saveRecipe(db, { ...recipe, imported: true }, row.createdAt);
   return true;
 }

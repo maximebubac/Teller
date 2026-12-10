@@ -15,6 +15,13 @@
       "when": 1796860670178,
       "tag": "0001_offers_prices",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796861763137,
+      "tag": "0002_social_import",
+      "breakpoints": true
     }
   ]
 }
