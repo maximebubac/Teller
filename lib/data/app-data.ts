@@ -7,7 +7,7 @@ import { WEEKLY_AI_JOB } from "@/lib/recipes/weekly-ai";
 import { listPriceRows } from "@/lib/db/prices-repo";
 import { listRecipes } from "@/lib/db/recipes-repo";
 import { createProviders } from "@/lib/offers/registry";
-import { currentOffers, refreshOffers, type SourceStatus } from "@/lib/offers/service";
+import { currentOffers, importStatuses, refreshOffers, type SourceStatus } from "@/lib/offers/service";
 import type { MatchedOffer } from "@/lib/offers/types";
 import { CATALOG } from "@/lib/prices/catalog";
 import { buildProducts, resolvePrices } from "@/lib/prices/price-book";
@@ -40,8 +40,14 @@ export interface AppData {
 
 /** Alles, was die Oberfläche braucht – Angebote höchstens einmal pro Tag und PLZ neu abgerufen. */
 export async function loadAppData(db: Db, plz: string, now = new Date()): Promise<AppData> {
-  const sources = await refreshOffers(db, plz, createProviders(), { now });
-  const [recipes, rows, offers] = await Promise.all([listRecipes(db), listPriceRows(db), currentOffers(db, plz, now)]);
+  const fetched = await refreshOffers(db, plz, createProviders(), { now });
+  const [recipes, rows, offers, imported] = await Promise.all([
+    listRecipes(db),
+    listPriceRows(db),
+    currentOffers(db, plz, now),
+    importStatuses(db, plz),
+  ]);
+  const sources = [...fetched, ...imported];
   const [feed, weeklyAi] = await Promise.all([currentFeed(db, recipes, now), getJobRun(db, WEEKLY_AI_JOB)]);
   // KI-Aufgaben im Hintergrund anstoßen – die Seite wartet nicht darauf
   void kickOffBackgroundJobs(db, plz, now);

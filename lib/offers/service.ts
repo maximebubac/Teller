@@ -92,7 +92,7 @@ export async function refreshOffers(
 }
 
 /** Jedes gesehene Angebot aktualisiert den Normalpreis (Altpreis) in der Preisbasis. */
-async function recordRegularPrices(db: Db, offers: readonly MatchedOffer[]): Promise<void> {
+export async function recordRegularPrices(db: Db, offers: readonly MatchedOffer[]): Promise<void> {
   for (const offer of offers) {
     if (!isUsable(offer)) continue;
     const product = CATALOG_BY_ID.get(offer.productId!);
@@ -109,6 +109,27 @@ async function recordRegularPrices(db: Db, offers: readonly MatchedOffer[]): Pro
   }
 }
 
+/**
+ * Gültige Angebote einer PLZ. Hat der Nutzer für einen Laden echte Angebote übernommen,
+ * entfallen dort die Testdaten – sonst stünden erfundene neben echten Preisen.
+ */
 export async function currentOffers(db: Db, plz: string, now = new Date()): Promise<MatchedOffer[]> {
-  return listValidOffers(db, plz, toIsoDate(now));
+  return preferImported(await listValidOffers(db, plz, toIsoDate(now)));
+}
+
+export function preferImported(list: readonly MatchedOffer[]): MatchedOffer[] {
+  const imported = new Set(list.filter((o) => o.provider.startsWith("import-")).map((o) => o.store));
+  return list.filter((o) => !(o.provider === "mock" && imported.has(o.store)));
+}
+
+/** Zustand der selbst übernommenen Prospekte (eine Zeile je Laden). */
+export async function importStatuses(db: Db, plz: string): Promise<SourceStatus[]> {
+  const logs = await listFetchLog(db, plz);
+  return logs
+    .filter((l) => l.provider.startsWith("import-"))
+    .flatMap((l) => {
+      const store = l.provider.slice("import-".length);
+      if (!(STORE_IDS as readonly string[]).includes(store)) return [];
+      return [{ ...l, label: `${STORE_LABEL[store as (typeof STORE_IDS)[number]]}-Prospekt (selbst übernommen)` }];
+    });
 }

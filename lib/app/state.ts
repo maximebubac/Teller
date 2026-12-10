@@ -16,6 +16,8 @@ export interface Settings {
   exclusions: string[];
   /** Budget ausschöpfen (auch Fleisch und Teureres) oder möglichst sparen */
   budgetUse: BudgetUse;
+  /** Link zur Angebots- bzw. Prospektseite des eigenen Markts je Kette (für „Angebote übernehmen“) */
+  offerLinks: Partial<Record<StoreId, string>>;
 }
 
 export interface AppState {
@@ -55,6 +57,7 @@ export function createInitialState(plan: string[]): AppState {
       mode: "alle",
       exclusions: [],
       budgetUse: "ausschoepfen",
+      offerLinks: {},
     },
     plan: [...plan],
     checked: {},
@@ -68,7 +71,9 @@ export function createInitialState(plan: string[]): AppState {
 
 export type Action =
   | { type: "setMode"; mode: ShoppingMode }
-  | { type: "updateSettings"; patch: Partial<Omit<Settings, "favoriteStores" | "mode">> }
+  | { type: "updateSettings"; patch: Partial<Omit<Settings, "favoriteStores" | "mode" | "offerLinks">> }
+  /** Link zur Angebotsseite eines Markts speichern (null = entfernen) */
+  | { type: "setOfferLink"; store: StoreId; url: string | null }
   | { type: "toggleFavorite"; store: StoreId }
   | { type: "addExclusion"; word: string }
   | { type: "removeExclusion"; word: string }
@@ -87,6 +92,17 @@ export const LIMITS = {
   persons: { min: 1, max: 8 },
   meals: { min: 1, max: 7 },
 } as const;
+
+/** Nur https-Links bis 500 Zeichen; liefert die bereinigte Adresse oder null. */
+export function cleanOfferLink(value: string | undefined): string | null {
+  if (!value || value.length > 500) return null;
+  try {
+    const url = new URL(value.trim());
+    return url.protocol === "https:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 
@@ -145,6 +161,14 @@ export function reducer(state: AppState, action: Action): AppState {
       else checked[action.productId] = true;
       return { ...state, checked };
     }
+    case "setOfferLink": {
+      const offerLinks = { ...state.settings.offerLinks };
+      const url = action.url === null ? null : cleanOfferLink(action.url);
+      if (url) offerLinks[action.store] = url;
+      else if (action.url === null) delete offerLinks[action.store];
+      else return state;
+      return { ...state, settings: { ...state.settings, offerLinks } };
+    }
     case "clearChecked":
       return { ...state, checked: {} };
     case "finishWelcome":
@@ -181,6 +205,12 @@ const StoredStateSchema = z.object({
     mode: z.union([z.literal("alle"), z.enum(STORE_IDS)]).catch("alle"),
     exclusions: z.array(z.string().max(40)).max(20).catch([]),
     budgetUse: z.enum(["ausschoepfen", "sparen"]).catch("ausschoepfen"),
+    offerLinks: z
+      .partialRecord(z.enum(STORE_IDS), z.string())
+      .catch({})
+      .transform((links) =>
+        Object.fromEntries(Object.entries(links).flatMap(([k, v]) => (cleanOfferLink(v) ? [[k, cleanOfferLink(v)]] : []))),
+      ),
   }),
   plan: z.array(z.string()).length(7),
   checked: z.record(z.string(), z.literal(true)).catch({}),
