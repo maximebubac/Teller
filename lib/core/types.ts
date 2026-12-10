@@ -92,7 +92,10 @@ export interface Ingredient {
 
 export type Diet = "vegetarisch" | "vegan";
 export type RecipeStatus = "vollstaendig" | "unvollstaendig";
-export type RecipeSourceKind = "web" | "tiktok" | "instagram";
+/** Woher ein Rezept stammt. „ki“ = von der KI vorgeschlagen (ohne Quelle, `source.url` leer). */
+export type RecipeSourceKind = "web" | "tiktok" | "instagram" | "ki";
+/** Quellen, die per Link importiert werden können */
+export type LinkSourceKind = Exclude<RecipeSourceKind, "ki">;
 
 export interface Recipe {
   id: string;
@@ -122,7 +125,7 @@ export interface Recipe {
   /** „unvollständig“, wenn Zutaten oder Schritte fehlen */
   status?: RecipeStatus;
   viral?: boolean;
-  /** Beschreibung des TikTok-/Instagram-Beitrags, aus der das Rezept gelesen wurde */
+  /** Beschreibung des TikTok-/Instagram-Beitrags, aus der das Rezept gelesen wurde; bei KI-Vorschlägen die Begründung */
   caption?: string;
   ingredients: Ingredient[];
   steps: string[];

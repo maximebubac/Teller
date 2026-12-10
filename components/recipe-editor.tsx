@@ -37,7 +37,7 @@ export function RecipeEditor({
   aiAvailable: boolean;
 }) {
   const router = useRouter();
-  const social = recipe.source.kind !== "web";
+  const social = recipe.source.kind === "tiktok" || recipe.source.kind === "instagram";
   const [title, setTitle] = useState(recipe.title);
   const [servings, setServings] = useState(String(recipe.servings));
   const [minutes, setMinutes] = useState(recipe.minutes ? String(recipe.minutes) : "");

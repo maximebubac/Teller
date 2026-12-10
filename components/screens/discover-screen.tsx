@@ -11,6 +11,7 @@ import { STORE_LABEL, type ShoppingMode } from "@/lib/core/stores";
 import type { Recipe, RecipeSourceKind } from "@/lib/core/types";
 import { isApproximate, storesText, type RecipePricing } from "@/lib/planner/evaluate";
 import { detectRecipeSource } from "@/lib/recipes/detect-source";
+import { AiIdeas } from "../ai-ideas";
 import { DayPickerSheet } from "../day-picker-sheet";
 import { VideoThumb } from "../recipe-visual";
 import { RemoteImage } from "../remote-image";
@@ -21,7 +22,7 @@ import { PageHeader } from "../ui/page-header";
 type SourceFilter = "alle" | RecipeSourceKind;
 type SortKey = "preis" | "angebote" | "beliebtheit";
 
-const SOURCE_LABEL: Record<RecipeSourceKind, string> = { tiktok: "TikTok", instagram: "Instagram", web: "Web" };
+const SOURCE_LABEL: Record<RecipeSourceKind, string> = { tiktok: "TikTok", instagram: "Instagram", web: "Web", ki: "KI" };
 const SORT_LABEL: Record<SortKey, string> = { preis: "Preis", angebote: "Angeboten", beliebtheit: "Beliebtheit" };
 const SORT_NEXT: Record<SortKey, SortKey> = { preis: "angebote", angebote: "beliebtheit", beliebtheit: "preis" };
 
@@ -53,6 +54,7 @@ export function DiscoverScreen() {
       <PageHeader label={`Preise für: ${mode === "alle" ? "Günstigste Kombi" : `Nur ${STORE_LABEL[mode]}`}`} title="Entdecken" />
       <ImportField />
       <MyRecipes />
+      <AiIdeas />
 
       <ChipGroup
         className="mt-8"

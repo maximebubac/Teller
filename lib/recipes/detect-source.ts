@@ -1,7 +1,7 @@
-import type { RecipeSourceKind } from "@/lib/core/types";
+import type { LinkSourceKind } from "@/lib/core/types";
 
 export type DetectedSource =
-  | { ok: true; kind: RecipeSourceKind; url: URL }
+  | { ok: true; kind: LinkSourceKind; url: URL }
   | { ok: false; reason: "leer" | "ungueltig" };
 
 /** Erkennt, ob ein eingefügter Link von TikTok, Instagram oder einer Rezeptseite stammt. */

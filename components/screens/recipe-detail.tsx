@@ -61,7 +61,8 @@ export function RecipeDetail({
   const inPlan = dayIndex >= 0;
   const pricing = priceOf(recipe);
   const factor = persons / recipe.servings;
-  const social = recipe.source.kind !== "web";
+  const social = recipe.source.kind === "tiktok" || recipe.source.kind === "instagram";
+  const fromAi = recipe.source.kind === "ki";
   const incomplete = recipe.status === "unvollstaendig";
   const approx = isApproximate(pricing);
   const suggestedCount = recipe.ingredients.filter((i) => i.qtySuggested).length;
@@ -123,9 +124,11 @@ export function RecipeDetail({
     ? `${DAY_LONG[dayIndex]} · Abendessen`
     : recipe.viral
       ? `Gerade viral · ${recipe.source.name}`
-      : isNew
-        ? "Neu importiert"
-        : "Rezept";
+      : fromAi
+        ? `${isNew ? "Neu · " : ""}KI-Vorschlag`
+        : isNew
+          ? "Neu importiert"
+          : "Rezept";
 
   return (
     <main className="pb-[calc(env(safe-area-inset-bottom)+112px)]">
@@ -223,6 +226,15 @@ export function RecipeDetail({
             )}
           </div>
         )}
+        {fromAi ? (
+          <div className="mt-3 rounded-[14px] border border-line px-4 py-3 text-[14px] text-ink-2">
+            {recipe.caption && <p className="text-ink">{recipe.caption}</p>}
+            <p className={recipe.caption ? "mt-1" : ""}>
+              Von der KI erdacht, nicht aus einer Quelle übernommen – Mengen, Zeiten und Garstufen bitte mit gesundem
+              Menschenverstand prüfen. Über „Bearbeiten“ kannst du alles anpassen.
+            </p>
+          </div>
+        ) : (
         <p className="mt-2 text-[14px] text-ink-3">
           {social
             ? `${recipe.source.creator ? `Von ${recipe.source.creator} auf ` : "Von "}${recipe.source.name}`
@@ -238,6 +250,7 @@ export function RecipeDetail({
             <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
           </a>
         </p>
+        )}
 
         {feed.reasons[recipe.id] && (
           <p className="mt-1 text-[13px] text-ink-3">Laut Websuche: {feed.reasons[recipe.id]}</p>

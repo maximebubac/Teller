@@ -17,7 +17,7 @@ export const recipes = sqliteTable(
     diet: text("diet", { mode: "json" }).$type<string[]>().notNull(),
     kind: text("kind").notNull(),
     status: text("status", { enum: ["vollstaendig", "unvollstaendig"] }).notNull().default("vollstaendig"),
-    sourceKind: text("source_kind", { enum: ["web", "tiktok", "instagram"] }).notNull(),
+    sourceKind: text("source_kind", { enum: ["web", "tiktok", "instagram", "ki"] }).notNull(),
     sourceName: text("source_name").notNull(),
     sourceUrl: text("source_url").notNull(),
     creator: text("creator"),

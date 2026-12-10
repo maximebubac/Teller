@@ -42,7 +42,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (!extractor) return apiError(422, "Für das Auslesen ist kein KI-Schlüssel hinterlegt.");
     const ip = clientIp(req);
     if (!aiLimiter.take(ip)) return apiError(429, "Bitte kurz warten und erneut versuchen.", { "retry-after": String(aiLimiter.retryAfter(ip)) });
-    const platform = recipe.source.kind === "instagram" ? "instagram" : "tiktok";
+    if (recipe.source.kind !== "tiktok" && recipe.source.kind !== "instagram") {
+      return apiError(422, "Nur Rezepte aus TikTok oder Instagram können aus einer Beschreibung gelesen werden.");
+    }
+    const platform = recipe.source.kind;
     try {
       const ai = await extractor({ caption: body.data.caption, platform, creator: recipe.source.creator });
       if (!ai.isRecipe) return apiError(422, "In dieser Beschreibung wurde kein Rezept gefunden.");
