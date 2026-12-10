@@ -19,7 +19,8 @@ Einkaufsliste, sortiert nach Laden und Gang, mit der günstigsten Route.
   besseren Zutaten. Zu teuer? Budget senken. Wer lieber spart, stellt „Budget nutzen“ auf „Sparen“.
 - **74 eigene Rezepte** in der Teller-Sammlung (von Teller geschrieben, mit gezeichneten Teller-Bildern),
   dazu deine importierten und – mit KI – jede Woche neue.
-- **Angebote:** zeigt, was diese Woche reduziert ist, und baut es bevorzugt in den Plan ein.
+- **Angebote:** zeigt, was diese Woche reduziert ist, und baut es bevorzugt in den Plan ein. Die echten
+  Angebote deines Markts holst du jede Woche mit „Angebote übernehmen“ (KI nötig); Teller erinnert dich daran.
 - **Einkaufsliste:** nach Laden und Gang sortiert, zum Abhaken – auch ohne Netz im Supermarkt.
 - **Rezepte sammeln:** Link einer Rezeptseite, eines TikTok- oder Instagram-Videos einfügen (oder am Handy
   „Teilen → Teller“).
@@ -214,8 +215,15 @@ Teller holt Angebote höchstens einmal am Tag je Postleitzahl und speichert sie.
   (ODbL). Lückenhaft, aber legal nutzbar.
 - **Eigener Feed** (`feed`): JSON im Teller-Format, z. B. von einem lizenzierten Datenanbieter.
 
-Die Prospekte und Apps der Supermärkte werden bewusst **nicht** ausgelesen – warum, steht in
-[docs/rechtliches.md](docs/rechtliches.md).
+- **Angebote übernehmen** (Angebote → „Echte Angebote übernehmen“, braucht den Claude-Schlüssel): Du öffnest
+  die Angebotsseite deines Markts (z. B. Edeka Niedenstein) im eigenen Browser und gibst Teller den Inhalt –
+  Text kopieren und einfügen, Screenshots oder ein Prospekt-PDF hochladen, oder per Lesezeichen „→ Teller“ mit
+  einem Tipp. Die KI liest Produkte, Preise und Gültigkeit heraus; Teller prüft alles und ersetzt für diesen
+  Laden die Testdaten. Den Link zur Angebotsseite merkt sich Teller und erinnert dich jede Woche, sobald die
+  alten Angebote abgelaufen sind (meist montags). Kosten: ein KI-Aufruf pro Markt und Woche, mit Bildern etwas mehr.
+
+Teller ruft die Seiten und Apps der Supermärkte **nicht selbst** ab und nutzt keine inoffiziellen
+App-Schnittstellen – warum, steht in [docs/rechtliches.md](docs/rechtliches.md).
 
 Der Feed „Gerade viral“ entsteht mit einem Claude-Schlüssel einmal täglich per KI-Websuche: Claude sucht
 aktuell beliebte Koch-Videos und Rezepte, Teller importiert sie über die offiziellen Wege (oEmbed bzw.
@@ -295,8 +303,10 @@ Teller-Bilder, KI-Automatik (tägliche Viral-Suche, wöchentliche KI-Rezepte) mi
 
 ### Bekannte Grenzen
 
-- Ohne eigene Angebotsquelle zeigt Teller **Testdaten**. Open Prices ist lückenhaft; ein lizenzierter Feed
-  wäre für echte Wochenangebote nötig (siehe `docs/rechtliches.md`).
+- Ohne übernommenen Prospekt oder eigene Angebotsquelle zeigt Teller **Testdaten**. Echte Wochenangebote
+  kommen über „Angebote übernehmen“ (ein Schritt pro Woche, nicht vollautomatisch) oder einen lizenzierten Feed.
+- „Angebote übernehmen“ ist mit nachgebildeten KI-Antworten getestet, nicht mit einem echten Edeka-Prospekt
+  (edeka.de sperrt Abrufe aus der Entwicklungsumgebung). Nach der ersten Übernahme die Preise kurz prüfen.
 - Die Anbindungen an Open Prices, TikTok/Instagram-oEmbed und die Claude-API sind mit nachgebildeten Antworten
   getestet. Beim ersten echten Einsatz bitte einmal prüfen (`npm run refresh -- --force`, ein Import, ein Vorschlag).
 - Gelöschte Rezepte zeigen die „Nicht gefunden“-Seite, aber mit HTTP-Status 200 statt 404 (siehe TODO in

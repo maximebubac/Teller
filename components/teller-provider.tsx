@@ -6,8 +6,10 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
 import { startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { Product, Recipe } from "@/lib/core/types";
+import type { StoreId } from "@/lib/core/stores";
 import type { AppData } from "@/lib/data/app-data";
 import { DEFAULT_PLAN } from "@/lib/mock/default-plan";
+import { importedWeeks, storesDueForImport, type ImportedWeek } from "@/lib/offers/import-reminder";
 import { relateOffersToPlan, type OfferOverview } from "@/lib/offers/plan-relation";
 import type { SourceStatus } from "@/lib/offers/service";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";
@@ -43,6 +45,10 @@ interface TellerContextValue {
   /** PLZ, für die der Server die Angebote geladen hat */
   offersPlz: string;
   sources: SourceStatus[];
+  /** Selbst übernommene Prospekte, die noch gelten (je Laden) */
+  importedWeeks: ImportedWeek[];
+  /** Läden, deren Wochenangebote übernommen werden sollten (Erinnerung) */
+  importsDue: StoreId[];
   recipeSources: RecipeSourceStatus[];
   aiAvailable: boolean;
   aiAutomation: boolean;
@@ -168,6 +174,18 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
     [data.offers, days, settings.favoriteStores],
   );
 
+  const importedWeekList = useMemo(() => importedWeeks(data.offers), [data.offers]);
+  const importsDue = useMemo(
+    () =>
+      storesDueForImport({
+        favoriteStores: settings.favoriteStores,
+        offerLinks: settings.offerLinks,
+        importedBefore: data.sources.map((s) => s.provider),
+        current: importedWeekList,
+      }),
+    [settings.favoriteStores, settings.offerLinks, data.sources, importedWeekList],
+  );
+
   const value = useMemo<TellerContextValue | null>(
     () =>
       now
@@ -184,6 +202,8 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             productById,
             offersPlz: data.plz,
             sources: data.sources,
+            importedWeeks: importedWeekList,
+            importsDue,
             recipeSources: data.recipeSources,
             aiAvailable: data.aiAvailable,
             aiAutomation: data.aiAutomation,
@@ -195,7 +215,7 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.feed, priceOf, totalOf, planContext, fullPlan],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, importedWeekList, importsDue, data.recipeSources, data.aiAvailable, data.aiAutomation, data.weeklyAi, data.feed, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (

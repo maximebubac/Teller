@@ -3,7 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronDown, CircleAlert, Star } from "lucide-react";
+import Link from "next/link";
+import { ChevronDown, ChevronRight, CircleAlert, Download, Star } from "lucide-react";
 import { DAY_SHORT, formatWeekdayDate } from "@/lib/core/dates";
 import { discountPercent, formatEuro } from "@/lib/core/format";
 import { STORE_LABEL, type StoreId } from "@/lib/core/stores";
@@ -13,6 +14,7 @@ import type { OfferRelation } from "@/lib/offers/plan-relation";
 import type { MatchedOffer } from "@/lib/offers/types";
 import type { PlanEvaluation } from "@/lib/planner/evaluate";
 import { CATALOG_BY_ID } from "@/lib/prices/catalog";
+import { ImportReminder } from "../import-reminder";
 import { useTeller } from "../teller-provider";
 import { Card } from "../ui/card";
 import { ChipGroup } from "../ui/chip-group";
@@ -32,7 +34,7 @@ function discount(offer: MatchedOffer): number {
 }
 
 export function OffersScreen() {
-  const { state, now, offers, evaluation, days, sources, offersPlz } = useTeller();
+  const { state, now, offers, evaluation, days, sources, offersPlz, importedWeeks } = useTeller();
   const [filter, setFilter] = useState<Filter>("alle");
   const [showOther, setShowOther] = useState(false);
 
@@ -64,6 +66,8 @@ export function OffersScreen() {
         title="Angebote"
       />
       <ChipGroup label="Laden filtern" layoutId="offer-filter" options={filterOptions} value={filter} onChange={setFilter} />
+
+      <ImportReminder className="mt-5" />
 
       <Card className="mt-5 flex items-center gap-4 p-5">
         <span className="flex size-11 shrink-0 items-center justify-center rounded-tile bg-accent-soft text-accent">
@@ -156,7 +160,23 @@ export function OffersScreen() {
         </section>
       )}
 
-      <p className="mt-8 px-1 text-[12px] text-ink-3">
+      <Link
+        href={`/angebote/uebernehmen${filter !== "alle" ? `?laden=${filter}` : ""}`}
+        className="mt-8 flex min-h-[56px] items-center gap-3 rounded-card bg-card px-4 transition hover:bg-line"
+      >
+        <Download size={18} strokeWidth={1.8} className="shrink-0 text-accent" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-[16px] font-semibold">Echte Angebote übernehmen</span>
+          <span className="block text-[13px] text-ink-3">
+            {importedWeeks.length > 0
+              ? importedWeeks.map((w) => `${STORE_LABEL[w.store]} bis ${w.validTo.split("-").reverse().slice(0, 2).join(".")}.`).join(" · ")
+              : "Prospekt deines Markts per Text, Screenshot oder PDF"}
+          </span>
+        </span>
+        <ChevronRight size={18} strokeWidth={1.8} className="shrink-0 text-ink-3" aria-hidden="true" />
+      </Link>
+
+      <p className="mt-4 px-1 text-[12px] text-ink-3">
         Quelle: {sources.map((s) => `${s.label}${s.fetchedOn ? ` (abgerufen ${s.fetchedOn.split("-").reverse().join(".")})` : ""}`).join(", ") || "keine aktiv"}.
         Angebote werden höchstens einmal täglich je PLZ geladen.
       </p>

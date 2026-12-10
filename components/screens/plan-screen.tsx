@@ -9,6 +9,7 @@ import { formatEuro, formatEuroCompact } from "@/lib/core/format";
 import type { Recipe } from "@/lib/core/types";
 import { cheapenPlan, optimizePlan } from "@/lib/planner/optimizer";
 import { scorePlan } from "@/lib/planner/score";
+import { ImportReminder } from "../import-reminder";
 import { ModeChips, modeDescription } from "../mode-chips";
 import { useTeller } from "../teller-provider";
 import { isApproximate } from "@/lib/planner/evaluate";
@@ -69,6 +70,8 @@ export function PlanScreen() {
         title="Diese Woche"
         action={<IconButton icon={SlidersHorizontal} href="/onboarding" label="Einstellungen" />}
       />
+
+      <ImportReminder className="mb-4" />
 
       <AnimatePresence initial={false}>
         {!state.welcomeDone && (
