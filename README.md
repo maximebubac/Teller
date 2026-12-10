@@ -1,17 +1,118 @@
 # Teller
 
-Essensplaner für die Woche – nach Budget, Rezepten aus dem Internet und den Wochenangeboten der Supermärkte.
+Teller plant deine Abendessen für die Woche – nach deinem Budget, mit Rezepten aus dem Internet und den
+Wochenangeboten der Supermärkte (REWE, Lidl, Aldi, Edeka, Penny, Kaufland). Am Ende bekommst du eine
+Einkaufsliste, sortiert nach Laden und Gang, mit der günstigsten Route.
 
-## Starten
+<p>
+  <img src="docs/etappe-7/00-willkommen.png" alt="Wochenplan mit Begrüßung" width="220">
+  <img src="docs/etappe-7/02-offline-liste.png" alt="Einkaufsliste, auch offline" width="220">
+  <img src="docs/etappe-7/06-ki-ideen.png" alt="KI-Ideen zu den Angeboten" width="220">
+</p>
 
-Voraussetzung: [Node.js](https://nodejs.org) ab Version 22.
+## Was Teller kann
 
-```bash
-npm install
-npm run dev
-```
+- **Wochenplan:** 1 bis 7 Abendessen, passend zu Budget, Personen und Ernährung („vegetarisch“, „ohne Pilze“).
+  „Neu planen“ würfelt neu, „Tauschen“ ersetzt einen Tag.
+- **Angebote:** zeigt, was diese Woche reduziert ist, und baut es bevorzugt in den Plan ein.
+- **Einkaufsliste:** nach Laden und Gang sortiert, zum Abhaken – auch ohne Netz im Supermarkt.
+- **Rezepte sammeln:** Link einer Rezeptseite, eines TikTok- oder Instagram-Videos einfügen (oder am Handy
+  „Teilen → Teller“).
+- **Ideen per KI (optional):** „Schlag mir 5 Rezepte vor, die zu den Angeboten passen.“
 
-Dann im Browser <http://localhost:3000> öffnen (am besten in der Handy-Ansicht der Entwicklertools, 390 × 844).
+Alle Preise sind Schätzungen auf Basis der Angebote und üblicher Normalpreise. Im Laden kann es abweichen.
+
+## Loslegen – Schritt für Schritt
+
+Du brauchst einen Computer (Windows, Mac oder Linux) und etwa 10 Minuten.
+
+1. **Node.js installieren.** Auf <https://nodejs.org> die Version „LTS“ (mindestens 22) herunterladen und
+   installieren. Prüfen: ein Terminal öffnen (Mac: Programm „Terminal“, Windows: „Eingabeaufforderung“) und
+   `node -v` eingeben – es sollte z. B. `v22…` erscheinen.
+2. **In den Teller-Ordner wechseln.** Im Terminal `cd ` tippen (mit Leerzeichen), den Ordner `teller` ins
+   Fenster ziehen und Enter drücken.
+3. **Einmalig einrichten** (lädt die benötigten Bausteine, dauert ein paar Minuten):
+
+   ```bash
+   npm install
+   ```
+
+4. **Teller bauen und starten:**
+
+   ```bash
+   npm run build
+   ```
+
+   ```bash
+   npm start
+   ```
+
+5. **Öffnen:** Im Browser <http://localhost:3000> aufrufen. Beim ersten Start begrüßt dich Teller und führt
+   dich zu den Einstellungen (Budget, Personen, Lieblingsläden, Postleitzahl).
+
+Beenden: im Terminal `Strg + C`. Beim nächsten Mal reicht `npm start` (nach Updates vorher wieder
+`npm run build`).
+
+## Auf dem Handy nutzen
+
+Teller ist eine Web-App: Sie läuft im Browser und lässt sich wie eine App auf den Home-Bildschirm legen.
+
+- **iPhone (Safari):** Teilen-Symbol → „Zum Home-Bildschirm“.
+- **Android (Chrome):** Einstellungen in Teller → „Zum Home-Bildschirm“ → „Installieren“, oder im
+  Browser-Menü „App installieren“.
+
+Danach öffnen sich Wochenplan und Einkaufsliste auch **ohne Netz** (z. B. im Supermarkt-Keller) mit dem
+zuletzt geladenen Stand. Abhaken funktioniert offline; Angebote, Import und KI brauchen eine Verbindung.
+
+Wichtig: Installieren und Offline-Betrieb erlauben Browser nur über eine sichere Verbindung (**https**) oder
+auf dem eigenen Rechner (`localhost`). Wer Teller vom Handy aus nutzen will, braucht deshalb einen kleinen
+Server mit https-Adresse – etwa einen Raspberry Pi oder gemieteten Server mit einem Programm wie Caddy, das
+das Zertifikat automatisch besorgt. Im selben WLAN über `http://<IP-des-Rechners>:3000` lässt sich Teller
+zum Ausprobieren öffnen, aber nicht installieren.
+
+## Die KI einschalten (optional)
+
+Ohne KI funktioniert alles mit Beispieldaten. Mit einem Schlüssel für Claude (Anthropic) kann Teller
+zusätzlich Zutaten aus Video-Beschreibungen lesen, täglich virale Rezepte suchen und Rezepte zu den
+Angeboten vorschlagen.
+
+1. Auf <https://console.anthropic.com> ein Konto anlegen und unter „API Keys“ einen Schlüssel erstellen.
+   Die Nutzung wird nach Verbrauch abgerechnet; ein Ausgabenlimit lässt sich dort einstellen.
+2. Im Teller-Ordner die Datei `.env.example` kopieren und die Kopie `.env.local` nennen.
+3. In `.env.local` hinter `ANTHROPIC_API_KEY=` den Schlüssel einfügen und speichern.
+4. Teller neu starten (`Strg + C`, dann `npm start`).
+
+Der Schlüssel bleibt auf deinem Rechner bzw. Server und wird nie an den Browser geschickt. Gib die Datei
+`.env.local` nicht weiter.
+
+## Häufige Fragen
+
+**Warum stehen bei den Angeboten „Testdaten“?** Die Supermärkte bieten ihre Prospekte nicht als freie
+Schnittstelle an, und das Auslesen ihrer Webseiten ist rechtlich ein Graubereich. Teller nutzt deshalb nur
+erlaubte Quellen (Open Prices) oder einen Feed, den du selbst einträgst. Details: [docs/rechtliches.md](docs/rechtliches.md).
+
+**Wo liegen meine Daten?** Rezepte und Angebote in der Datei `data/teller.db` auf deinem Rechner, Wochenplan,
+Häkchen und Einstellungen im Browser. Nach außen geht nur, was für eine Funktion nötig ist: Beim Import wird
+die Rezeptseite bzw. TikTok/Instagram abgerufen, und wenn du die KI nutzt, bekommt Claude die
+Video-Beschreibung bzw. die Angebotsliste mit Personenzahl, Ernährung und Ausschlüssen.
+
+**Wie setze ich alles zurück?** Teller beenden, `data/teller.db` löschen und neu starten. Für Plan und
+Einstellungen im Browser die Website-Daten von Teller löschen.
+
+**Ein Rezept wurde falsch erkannt.** Auf der Rezeptseite „Bearbeiten“ tippen – eine Zutat bzw. ein Schritt
+pro Zeile.
+
+**Die Angebote sollen sich täglich selbst aktualisieren.** Siehe „Angebote und ‚Gerade viral‘“ unten
+(`npm run refresh` oder ein täglicher Aufruf von `/api/cron`).
+
+---
+
+# Für Entwicklerinnen und Entwickler
+
+Next.js 15 (App Router), TypeScript strict, Tailwind v4, Framer Motion, SQLite mit Drizzle, Zod für alle
+Daten von außen, Vitest und Playwright. Preise immer als ganze Cent.
+
+Entwicklungsserver: `npm run dev` (der Service Worker ist dort abgeschaltet).
 
 ## Befehle
 
@@ -19,13 +120,33 @@ Dann im Browser <http://localhost:3000> öffnen (am besten in der Handy-Ansicht 
 | --- | --- |
 | `npm run dev` | Entwicklungsserver |
 | `npm run test` | Logik-Tests (Vitest) |
+| `npm run test:e2e` | Smoke-Test im Browser (Playwright, vorher `npm run build`; Browser einmalig mit `npx playwright install chromium`) |
 | `npm run lint` | Code-Prüfung (ESLint) |
+| `npm run typecheck` | Typprüfung |
 | `npm run build` | Produktions-Build |
+| `npm run refresh` | Angebote und Feed „Gerade viral“ jetzt aktualisieren (`-- --force` erzwingt es) |
 | `npm run check:import` | Rezept-Import gegen 10 echte Rezeptseiten testen (braucht Internet) |
 | `npm run check:import -- <link>` | einen eigenen Link testen |
 | `npm run check:import -- --fixtures` | dasselbe offline mit den Testseiten |
-| `npm run refresh` | Angebote und Feed „Gerade viral“ jetzt aktualisieren (`-- --force` erzwingt es) |
 | `npm run db:generate` | nach Änderungen an `lib/db/schema.ts` eine neue Migration erzeugen |
+
+## Abhängigkeiten
+
+Zusätzlich zum Next.js-Grundgerüst, jeweils mit Begründung:
+
+| Paket | Warum |
+| --- | --- |
+| `framer-motion` | Übergänge und Animationen (Vorgabe) |
+| `lucide-react` | schlichte, einheitliche Icons |
+| `@fontsource-variable/inter` | Schrift lokal statt von Google Fonts (Datenschutz, offline) |
+| `drizzle-orm`, `@libsql/client`, `drizzle-kit` | SQLite-Datenbank mit typisiertem Schema und Migrationen (Vorgabe) |
+| `zod` | Prüfung aller Daten von außen (Vorgabe) |
+| `node-html-parser` | Rezeptseiten auslesen (JSON-LD, Microdata), klein und ohne Browser |
+| `@anthropic-ai/sdk` | offizielles SDK für Claude: typisierte Fehler, Wiederholungen, Structured Outputs |
+| `vitest`, `tsx` | Tests und TypeScript-Skripte |
+| `@playwright/test` | Smoke-Test im Browser (Vorgabe); fest auf die Version der installierten Browser gepinnt |
+
+Der Service Worker (`public/sw.js`) ist bewusst ohne Bibliothek geschrieben – er braucht nur drei Regeln.
 
 ## Rezepte importieren
 
@@ -59,7 +180,8 @@ Vorlage: `.env.example` nach `.env.local` kopieren. Alles ist optional.
 
 | Variable | Wofür |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | KI-Auswertung von Video-Beschreibungen (nur auf dem Server, nie im Browser) |
+| `ANTHROPIC_API_KEY` | KI: Video-Beschreibungen, Feed „Gerade viral“, Rezeptvorschläge (nur auf dem Server, nie im Browser) |
+| `ANTHROPIC_MODEL` | anderes Claude-Modell (Standard in `lib/ai/client.ts`) |
 | `META_OEMBED_TOKEN` | Instagram-oEmbed, Format `APP_ID\|CLIENT_TOKEN` |
 | `RECIPE_SOURCES` | Quellen einzeln abschalten, z. B. `web,tiktok` (Standard: alle) |
 | `OFFER_PROVIDERS` | Angebotsquellen: `mock` (Testdaten, Standard), `openprices`, `feed` |
@@ -105,15 +227,17 @@ lib/prices        Produktkatalog, Startpreise, Preisbasis (Rangfolge Korrektur >
 lib/data          Lädt Rezepte, Preise und Angebote für die Oberfläche
 lib/recipes       Import: Extraktion (JSON-LD, Microdata, OpenGraph), Social-Import, Zutaten-Parser, Ergänzen
 lib/social        oEmbed-Adapter für TikTok und Instagram
-lib/ai            Claude-Anbindung (nur Server): Rezept aus Video-Beschreibung (Structured Outputs + Zod)
+lib/ai            Claude-Anbindung (nur Server): Rezept aus Video-Beschreibung, Rezeptvorschläge (Structured Outputs + Zod)
 lib/sources       Rezeptquellen und ihre Schalter (RECIPE_SOURCES)
 lib/db            Datenbank (Drizzle + SQLite): Schema, Migrationen, Rezept-Speicher
 lib/feed          Feed „Gerade viral“ (KI-Websuche) und täglicher Abruf
 lib/net           Sicherer Seitenabruf (keine internen Adressen, DNS festgenagelt, Zeit- und Größenlimit), Rate-Limit
-app/api           Import, Ergänzen und Löschen von Rezepten, Angebots-Zuordnung, Preiskorrekturen
+app/api           Import, Ergänzen, Löschen und KI-Vorschläge für Rezepte, Angebots-Zuordnung, Preiskorrekturen, Cron
 lib/mock          Beispiel-Produkte, -Preise und -Rezepte
 scripts           check-import (Live-Test des Imports), refresh (täglicher Abruf von Hand)
 tests/unit        Vitest; tests/fixtures: nachgebaute Rezeptseiten
+tests/e2e         Playwright-Smoke-Test der Hauptabläufe
+public/sw.js      Service Worker (Offline-Plan und -Liste), public/icons: App-Icons
 docs/etappe-*     Screenshots
 ```
 
@@ -142,3 +266,16 @@ Etappe 6: echte Angebotsquellen (Open Prices, eigener JSON-Feed) neben den Testd
 per täglicher KI-Websuche mit Cache (`/api/cron`, `npm run refresh`), rechtliche Einordnung in
 `docs/rechtliches.md`. Hinweis: Der sichere Seitenabruf verbindet sich direkt mit der geprüften IP-Adresse
 und nutzt daher keinen HTTP-Proxy.
+
+Etappe 7: PWA (App-Icons, Installieren-Hinweis, Service Worker: Wochenplan und Einkaufsliste funktionieren
+offline), KI-Rezeptvorschläge zu den Angeboten der Woche, Begrüßung beim ersten Start, Playwright-Smoke-Test,
+diese Anleitung.
+
+### Bekannte Grenzen
+
+- Ohne eigene Angebotsquelle zeigt Teller **Testdaten**. Open Prices ist lückenhaft; ein lizenzierter Feed
+  wäre für echte Wochenangebote nötig (siehe `docs/rechtliches.md`).
+- Die Anbindungen an Open Prices, TikTok/Instagram-oEmbed und die Claude-API sind mit nachgebildeten Antworten
+  getestet. Beim ersten echten Einsatz bitte einmal prüfen (`npm run refresh -- --force`, ein Import, ein Vorschlag).
+- Gelöschte Rezepte zeigen die „Nicht gefunden“-Seite, aber mit HTTP-Status 200 statt 404 (siehe TODO in
+  `app/rezepte/[id]/page.tsx`).

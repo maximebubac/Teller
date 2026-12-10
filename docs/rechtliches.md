@@ -33,4 +33,6 @@ stützt sich auf eine Websuche und die veröffentlichten Dokumentationen. Vor In
 ## KI
 
 Beschreibungen von Videos werden zur Auswertung an die Claude-API (Anthropic) geschickt – nur auf dem Server,
-nur wenn ein Schlüssel hinterlegt ist. Persönliche Daten der Nutzer werden dabei nicht übertragen.
+nur wenn ein Schlüssel hinterlegt ist. Für Rezeptvorschläge gehen die Angebotsliste, Personenzahl, Ernährung,
+Ausschlüsse und die Titel vorhandener Rezepte mit. Name, Postleitzahl oder andere persönliche Daten werden nicht
+übertragen. Vorgeschlagene Rezepte sind von der KI erdacht und als „KI-Vorschlag“ gekennzeichnet.
