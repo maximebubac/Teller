@@ -48,10 +48,9 @@ describe("Angebot ↔ Produkt", () => {
     expect(r.confidence).toBeGreaterThanOrEqual(0.7);
   });
 
-  it("Bestimmungswort ist nicht das Produkt: Lachs-Frischkäse ist nur ein Vorschlag", () => {
+  it("Grundwort zählt: Lachs-Frischkäse ist Frischkäse, kein Lachs", () => {
     const r = m("Lachs-Frischkäse", { category: "kuehlregal", quantity: 175 });
-    expect(r.productId).toBe("lachs");
-    expect(r.status).toBe("vorschlag");
+    expect(r.productId).toBe("frischkaese");
   });
 
   it("Zubereitete Ware („in Kräuteröl“) wird nur vorgeschlagen", () => {
@@ -77,7 +76,6 @@ describe("Angebot ↔ Produkt", () => {
     expect(auto.length).toBeGreaterThanOrEqual(24);
     expect(matched.filter((o) => o.matchStatus === "vorschlag").map((o) => o.name).sort()).toEqual([
       "Feta-Würfel in Kräuteröl",
-      "Lachs-Frischkäse",
     ]);
   });
 });
@@ -124,5 +122,20 @@ describe("Angebots-Schema", () => {
 
   it("unbekannte Kategorie wird zu „sonstiges“", () => {
     expect(OfferSchema.parse({ ...valid, category: "tiernahrung" }).category).toBe("sonstiges");
+  });
+});
+
+describe("Wechselnde Testangebote", () => {
+  it("unterscheiden sich von Woche zu Woche und werden alle sicher zugeordnet", () => {
+    const names = (d: Date) => buildMockOffers(d).map((o) => o.name);
+    const w1 = names(new Date(2026, 11, 9));
+    const w2 = names(new Date(2026, 11, 16));
+    expect(w1).not.toEqual(w2);
+    expect(new Set(w1).size).toBe(w1.length);
+    for (let week = 0; week < 8; week++) {
+      const offers = buildMockOffers(new Date(2026, 11, 9 + week * 7)).map((o) => OfferSchema.parse(o));
+      const rotating = matchOffers(offers, "mock", CATALOG_BY_ID).slice(30);
+      expect(rotating.filter((o) => o.matchStatus !== "auto").map((o) => o.name)).toEqual([]);
+    }
   });
 });

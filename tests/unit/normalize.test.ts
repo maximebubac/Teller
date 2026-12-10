@@ -11,7 +11,7 @@ describe("Zuordnung mit Konfidenz", () => {
   it.each([
     ["Hähnchenbrustfilet", "haehnchenbrust", 1],
     ["Hähnchenbrust", "haehnchenbrust", 1],
-    ["frische Champignons", null, 0],
+    ["frische Pastinaken", null, 0],
     ["rote Zwiebeln", "zwiebel", 1],
     ["große Zwiebeln", "zwiebel", 0.95],
     ["Hokkaidokürbis", "kuerbis", 1],
@@ -63,7 +63,7 @@ describe("Normalisierung", () => {
   });
 
   it("lässt Unbekanntes unverknüpft statt falsch zu raten", () => {
-    const i = norm("200 g Champignons");
+    const i = norm("200 g Pastinaken");
     expect(i.productId).toBeUndefined();
     expect(i.pantry).toBeUndefined();
   });

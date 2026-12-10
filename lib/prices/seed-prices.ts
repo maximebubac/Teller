@@ -12,7 +12,72 @@ export const SEED_DATE = "2026-12-01";
 export const SEED_LABEL = "Teller-Richtwert";
 
 /** [Produkt, Laden, Cent, geschätzt?] */
-export const SEED_PRICES: readonly (readonly [string, StoreId, number, boolean?])[] = [
+type SeedRow = readonly [string, StoreId, number, boolean?];
+
+/** Auf „,x9“ runden wie im Laden */
+const shelf = (cents: number) => Math.max(19, Math.round((cents + 1) / 10) * 10 - 1);
+
+/**
+ * Richtwerte für die später ergänzten Produkte: REWE- und Discounter-Preis (Lidl/Aldi).
+ * Edeka ≈ REWE + 8 %, Penny ≈ Discounter, Kaufland ≈ zwischen beiden – die abgeleiteten Werte gelten als geschätzt.
+ */
+function derived(id: string, rewe: number, discounter: number): SeedRow[] {
+  return [
+    [id, "rewe", rewe],
+    [id, "lidl", discounter],
+    [id, "aldi", discounter],
+    [id, "edeka", shelf(rewe * 1.08), true],
+    [id, "penny", shelf(discounter * 1.03), true],
+    [id, "kaufland", shelf((rewe + discounter) / 2), true],
+  ];
+}
+
+const EXTENDED: SeedRow[] = [
+  ...derived("rinderhuefte", 899, 749),
+  ...derived("schweinefilet", 799, 649),
+  ...derived("schnitzel", 549, 449),
+  ...derived("haehnchenschenkel", 549, 449),
+  ...derived("putenbrust", 699, 599),
+  ...derived("gulasch", 799, 649),
+  ...derived("bratwurst", 349, 279),
+  ...derived("speck", 179, 139),
+  ...derived("chorizo", 299, 229),
+  ...derived("schinken", 229, 179),
+  ...derived("garnelen", 799, 599),
+  ...derived("kabeljau", 599, 499),
+  ...derived("erbsen", 199, 149),
+  ...derived("thunfisch", 199, 149),
+  ...derived("champignons", 199, 159),
+  ...derived("lauch", 99, 79),
+  ...derived("aubergine", 129, 99),
+  ...derived("gurke", 79, 59),
+  ...derived("avocado", 129, 99),
+  ...derived("spitzkohl", 149, 119),
+  ...derived("blumenkohl", 249, 199),
+  ...derived("limetten", 149, 119),
+  ...derived("basilikum", 199, 149),
+  ...derived("rucola", 149, 119),
+  ...derived("burgerbroetchen", 199, 149),
+  ...derived("baguette", 129, 89),
+  ...derived("creme-fraiche", 129, 99),
+  ...derived("frischkaese", 129, 89),
+  ...derived("reibekaese", 199, 149),
+  ...derived("burrata", 249, 199),
+  ...derived("halloumi", 299, 229),
+  ...derived("tofu", 229, 179),
+  ...derived("milch", 119, 99),
+  ...derived("tortelloni", 299, 229),
+  ...derived("pizzateig", 199, 149),
+  ...derived("couscous", 149, 119),
+  ...derived("mie-nudeln", 149, 119),
+  ...derived("lasagne", 179, 129),
+  ...derived("weisse-bohnen", 99, 69),
+  ...derived("oliven", 179, 129),
+  ...derived("pesto", 279, 179),
+];
+
+export const SEED_PRICES: readonly SeedRow[] = [
+  ...EXTENDED,
   ["paprika", "rewe", 249],
   ["paprika", "lidl", 219],
   ["paprika", "aldi", 219],

@@ -1,4 +1,4 @@
-import { addDays, startOfWeek, toIsoDate } from "@/lib/core/dates";
+import { addDays, isoWeek, startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { StoreId } from "@/lib/core/stores";
 import type { Offer, OfferCategory, OfferProvider } from "./types";
 
@@ -54,6 +54,55 @@ const MOCK_ROWS: Row[] = [
   ["kaufland", "Feta-Würfel in Kräuteröl", 179, 229, 200, "g", "kuehlregal"],
 ];
 
+/**
+ * Wechselnde Testangebote: Jede Woche kommt ein anderer Teil dieser Liste dazu,
+ * damit sich Angebote und Wochenplan von Woche zu Woche unterscheiden.
+ */
+const ROTATING_ROWS: Row[] = [
+  ["rewe", "Rinderhüftsteaks, frisch", 699, 899, 400, "g", "fleisch-fisch"],
+  ["lidl", "Schweinefilet am Stück", 549, 799, 500, "g", "fleisch-fisch"],
+  ["aldi", "Schweineschnitzel, natur", 379, 549, 500, "g", "fleisch-fisch"],
+  ["edeka", "Hähnchen-Unterschenkel", 399, 549, 1, "kg", "fleisch-fisch"],
+  ["penny", "Putenbrustfilet", 499, 699, 500, "g", "fleisch-fisch"],
+  ["kaufland", "Rindergulasch", 599, 799, 500, "g", "fleisch-fisch"],
+  ["lidl", "Grobe Bratwürste", 229, 349, 400, "g", "fleisch-fisch"],
+  ["aldi", "Speckwürfel", 99, 179, 125, "g", "fleisch-fisch"],
+  ["rewe", "Chorizo am Stück", 199, 299, 200, "g", "fleisch-fisch"],
+  ["edeka", "Riesengarnelen, roh, TK", 599, 899, 400, "g", "tiefkuehl"],
+  ["lidl", "Kabeljaufilets, TK", 429, 599, 400, "g", "tiefkuehl"],
+  ["aldi", "Thunfisch Naturell", 99, 199, 150, "g", "konserven"],
+  ["kaufland", "Junge Erbsen, tiefgefroren", 129, 199, 750, "g", "tiefkuehl"],
+  ["rewe", "Braune Champignons", 129, 199, 400, "g", "obst-gemuese"],
+  ["penny", "Lauch", 59, 99, 1, "stk", "obst-gemuese"],
+  ["edeka", "Auberginen", 79, 129, 1, "stk", "obst-gemuese"],
+  ["aldi", "Avocados, essreif", 79, 129, 1, "stk", "obst-gemuese"],
+  ["lidl", "Blumenkohl", 149, 249, 1, "stk", "obst-gemuese"],
+  ["kaufland", "Spitzkohl", 89, 149, 1, "stk", "obst-gemuese"],
+  ["rewe", "Rucola", 99, 149, 125, "g", "obst-gemuese"],
+  ["edeka", "Burrata", 179, 249, 125, "g", "kuehlregal"],
+  ["lidl", "Halloumi", 179, 299, 250, "g", "kuehlregal"],
+  ["aldi", "Bio-Tofu natur", 149, 229, 400, "g", "kuehlregal"],
+  ["penny", "Crème fraîche", 69, 129, 200, "g", "kuehlregal"],
+  ["rewe", "Tortelloni Ricotta-Spinat", 199, 299, 500, "g", "kuehlregal"],
+  ["kaufland", "Frischer Pizzateig", 119, 199, 400, "g", "kuehlregal"],
+  ["aldi", "Gouda gerieben", 119, 199, 200, "g", "kuehlregal"],
+  ["edeka", "Pesto Genovese", 179, 279, 190, "g", "saucen-gewuerze"],
+  ["lidl", "Lasagneplatten", 89, 129, 500, "g", "trockenware"],
+  ["penny", "Mie-Nudeln", 89, 149, 250, "g", "trockenware"],
+  ["rewe", "Couscous", 99, 149, 500, "g", "trockenware"],
+  ["kaufland", "Weiße Bohnen", 59, 99, 400, "g", "konserven"],
+];
+
+/** Wie viele wechselnde Angebote pro Woche dazukommen */
+const ROTATING_PER_WEEK = 12;
+
+/** Deterministische Auswahl je Kalenderwoche (gleiche Woche → gleiche Angebote). */
+export function rotatingRowsFor(now: Date): Row[] {
+  const week = isoWeek(now) + now.getFullYear() * 53;
+  const start = (week * 7) % ROTATING_ROWS.length;
+  return Array.from({ length: ROTATING_PER_WEEK }, (_, i) => ROTATING_ROWS[(start + i * 5) % ROTATING_ROWS.length]);
+}
+
 function slug(text: string): string {
   return text
     .toLowerCase()
@@ -67,7 +116,7 @@ function slug(text: string): string {
 /** Rohdaten wie von einer Quelle – noch unvalidiert und ohne Zuordnung. */
 export function buildMockOffers(now: Date): Offer[] {
   const { from, to } = offerWeek(now);
-  return MOCK_ROWS.map(([store, name, price, old, quantity, unit, category, brand]) => ({
+  return [...MOCK_ROWS, ...rotatingRowsFor(now)].map(([store, name, price, old, quantity, unit, category, brand]) => ({
     id: `mock-${store}-${slug(name)}`,
     store,
     name,
