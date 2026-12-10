@@ -39,10 +39,10 @@ export function ListScreen() {
 
       <Card className="flex items-center justify-between gap-4 p-5">
         <div className="min-w-0">
-          <p className="text-[14px] whitespace-nowrap text-ink-2">
+          <p className="text-[14px] text-ink-2">
             {mode === "alle"
               ? `Optimale Route · ${stores.length} ${stores.length === 1 ? "Laden" : "Läden"}`
-              : "Ein Laden · nach Gängen sortiert"}
+              : "Nach Gängen sortiert"}
           </p>
           <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[18px] font-semibold">
             {mode === "alle"

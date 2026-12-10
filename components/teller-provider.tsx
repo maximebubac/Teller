@@ -10,7 +10,8 @@ import { DEFAULT_PLAN } from "@/lib/mock/recipes";
 import { relateOffersToPlan, type OfferOverview } from "@/lib/offers/plan-relation";
 import type { SourceStatus } from "@/lib/offers/service";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";
-import type { Preferences } from "@/lib/planner/swap";
+import type { Preferences } from "@/lib/planner/preferences";
+import type { PlanContext } from "@/lib/planner/score";
 
 const STORAGE_KEY = "teller:v1";
 
@@ -38,8 +39,12 @@ interface TellerContextValue {
   offersPlz: string;
   sources: SourceStatus[];
   priceOf: (recipe: Recipe) => RecipePricing;
-  /** Gesamtpreis eines beliebigen Plans im aktuellen Modus (für Tausch/Sparen) */
+  /** Gesamtpreis eines beliebigen Plans im aktuellen Modus */
   totalOf: (plan: readonly Recipe[]) => number;
+  /** Eingaben für Bewertung und Optimierer (Personen, Modus, Läden, Preise, Budget) */
+  planContext: PlanContext;
+  /** Aktueller Plan als Rezepte (alle 7 Tage, auch über die Mahlzeitenzahl hinaus) */
+  fullPlan: Recipe[];
 }
 
 const TellerContext = createContext<TellerContextValue | null>(null);
@@ -111,6 +116,18 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
     [settings.persons, settings.mode, settings.favoriteStores, productById],
   );
 
+  const planContext = useMemo<PlanContext>(
+    () => ({
+      persons: settings.persons,
+      mode: settings.mode,
+      favoriteStores: settings.favoriteStores,
+      products: productById,
+      budgetCents: settings.budgetCents,
+    }),
+    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents],
+  );
+  const fullPlan = useMemo(() => state.plan.map(resolve), [state.plan, resolve]);
+
   const days = useMemo(
     () => recipes.map((recipe, dayIndex) => ({ dayIndex, recipe, pricing: priceOf(recipe) })),
     [recipes, priceOf],
@@ -139,9 +156,11 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             sources: data.sources,
             priceOf,
             totalOf,
+            planContext,
+            fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, priceOf, totalOf],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (

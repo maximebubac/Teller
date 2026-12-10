@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { STORE_IDS, type ShoppingMode, type StoreId } from "@/lib/core/stores";
-import type { DietPreference } from "@/lib/planner/swap";
+import type { DietPreference } from "@/lib/planner/preferences";
 
 export interface Settings {
   budgetCents: number;

@@ -7,8 +7,8 @@ import { ChevronLeft, ChevronRight, Plus, X } from "lucide-react";
 import { LIMITS } from "@/lib/app/state";
 import { formatEuroCompact } from "@/lib/core/format";
 import { STORE_IDS, STORE_LABEL } from "@/lib/core/stores";
-import { comparableCost } from "@/lib/planner/evaluate";
-import { enforcePreferences, type DietPreference, type Preferences } from "@/lib/planner/swap";
+import { enforcePreferences } from "@/lib/planner/optimizer";
+import type { DietPreference, Preferences } from "@/lib/planner/preferences";
 import { ModeChips } from "../mode-chips";
 import { useTeller } from "../teller-provider";
 import { Card } from "../ui/card";
@@ -22,16 +22,14 @@ import { Stepper } from "../ui/stepper";
  */
 export function SettingsScreen() {
   const router = useRouter();
-  const { state, dispatch, priceOf, recipes, recipeById, preferences } = useTeller();
+  const { state, dispatch, recipes, preferences, planContext, fullPlan } = useTeller();
   const { settings } = state;
   const [plz, setPlz] = useState(settings.plz);
   const [exclusion, setExclusion] = useState("");
 
   /** Plan an neue Vorlieben anpassen: unpassende Tage durch den günstigsten passenden Kandidaten ersetzen. */
   const applyPreferences = (prefs: Preferences) => {
-    const plan = state.plan.flatMap((id) => recipeById.get(id) ?? []);
-    if (plan.length !== state.plan.length) return;
-    const adjusted = enforcePreferences(plan, recipes, prefs, (r) => comparableCost(priceOf(r)));
+    const adjusted = enforcePreferences(fullPlan, recipes, planContext, prefs);
     dispatch({ type: "setPlan", plan: adjusted.map((r) => r.id) });
   };
 

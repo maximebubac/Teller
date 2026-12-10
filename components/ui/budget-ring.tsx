@@ -11,7 +11,9 @@ const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 /** Ring mit Anteil des verplanten Budgets. Über 100 % bleibt er voll. */
 export function BudgetRing({ ratio }: { ratio: number }) {
   const clamped = Math.min(1, Math.max(0, ratio));
-  const percent = Math.round(ratio * 100);
+  const over = ratio > 1;
+  // Über Budget zählt der Überhang („14 % über Budget“), sonst der verplante Anteil
+  const percent = over ? Math.round((ratio - 1) * 100) : Math.round(ratio * 100);
   return (
     <div className="relative shrink-0" style={{ width: SIZE, height: SIZE }}>
       <svg width={SIZE} height={SIZE} viewBox={`0 0 ${SIZE} ${SIZE}`} className="-rotate-90" aria-hidden="true">
@@ -32,9 +34,9 @@ export function BudgetRing({ ratio }: { ratio: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[20px] font-semibold tracking-tight">
-          <AnimatedNumber value={percent} format={(v) => `${v} %`} />
+          <AnimatedNumber value={percent} format={(v) => `${over ? "+" : ""}${v} %`} />
         </span>
-        <span className="text-[12px] text-ink-2">{ratio > 1 ? "über Budget" : "verplant"}</span>
+        <span className="text-[12px] text-ink-2">{over ? "über Budget" : "verplant"}</span>
       </div>
     </div>
   );

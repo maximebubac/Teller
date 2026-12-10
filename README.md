@@ -50,7 +50,7 @@ wird mit den Beispielrezepten gefüllt. Zum Zurücksetzen die Datei löschen. Ei
 app/              Routen: plan, angebote, entdecken, liste, rezepte/[id], onboarding
 components/       UI-Bausteine (ui/) und Screens (screens/)
 lib/core          Typen, Läden, Formatierung (Cent → „62,40 €“), Datum
-lib/planner       Preis-Auswertung je Einkaufsmodus, Tauschen, Konfiguration
+lib/planner       Preis-Auswertung je Einkaufsmodus, Bewertungsfunktion, Optimierer, Gewichte (config.ts)
 lib/offers        Angebots-Schema (Zod), Quellen, Matching, täglicher Abruf mit Cache
 lib/prices        Produktkatalog, Startpreise, Preisbasis (Rangfolge Korrektur > Altpreis > Startwert)
 lib/data          Lädt Rezepte, Preise und Angebote für die Oberfläche
@@ -76,3 +76,7 @@ Einstellungen.
 Etappe 3: Preisbasis je Laden mit Quelle und Datum (Startwerte, Altpreise aus Prospekten, eigene Korrekturen
 unter Einstellungen → „Preise prüfen und korrigieren“), Angebots-Schnittstelle mit Zod-Prüfung, MockProvider,
 Matching mit Sicherheitswert (unsichere Treffer erst nach Bestätigung), Abruf höchstens einmal täglich je PLZ.
+
+Etappe 4: Planer mit gewichteter Bewertungsfunktion (`lib/planner/config.ts`: Budget, Angebote, geteilte Zutaten,
+Reste, Läden, Abwechslung) und Optimierer (Greedy mit lokaler Verbesserung) für beide Einkaufsmodi; „Neu planen“,
+„Tauschen“, „Günstigere Rezepte vorschlagen“ und Ernährung/Ausschlüsse nutzen ihn.

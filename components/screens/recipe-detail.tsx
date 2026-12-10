@@ -8,9 +8,9 @@ import { ArrowLeftRight, ChevronLeft, ExternalLink, Trash2 } from "lucide-react"
 import { DAY_LONG, DAY_SHORT } from "@/lib/core/dates";
 import { formatAmount, formatEuro } from "@/lib/core/format";
 import type { Ingredient, Recipe } from "@/lib/core/types";
-import { comparableCost, isApproximate, type IngredientPrice } from "@/lib/planner/evaluate";
+import { isApproximate, type IngredientPrice } from "@/lib/planner/evaluate";
 import { unitLabel } from "@/lib/recipes/units";
-import { pickSwap, swapCandidates } from "@/lib/planner/swap";
+import { rankSwapCandidates } from "@/lib/planner/optimizer";
 import { BowlIllustration, VideoThumb } from "../recipe-visual";
 import { RemoteImage } from "../remote-image";
 import { useTeller } from "../teller-provider";
@@ -42,7 +42,7 @@ export function RecipeDetail({
   dayParam: number | null;
 }) {
   const router = useRouter();
-  const { state, dispatch, days, priceOf, recipes, recipeById, preferences } = useTeller();
+  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext } = useTeller();
   const [tab, setTab] = useState<Tab>("zutaten");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -63,14 +63,11 @@ export function RecipeDetail({
   const back = () => (window.history.length > 1 ? router.back() : router.push("/plan"));
 
   const swap = () => {
-    // TODO(Etappe 4): Kandidaten über die Bewertungsfunktion des Planers ranken.
-    const plan = state.plan.map((id) => recipeById.get(id) ?? recipe);
-    const next = pickSwap(
-      swapCandidates(recipes, plan, dayIndex, preferences),
-      (r) => comparableCost(priceOf(r)),
-      state.swapCursor[dayIndex],
-    );
-    if (!next) return;
+    // Kandidaten nach Bewertung des ganzen Plans (Budget, Angebote, geteilte Zutaten, Abwechslung)
+    const plan = days.map((d) => d.recipe);
+    const ranked = rankSwapCandidates(plan, dayIndex, recipes, planContext, preferences);
+    if (ranked.length === 0) return;
+    const next = ranked[state.swapCursor[dayIndex] % ranked.length];
     dispatch({ type: "setDay", dayIndex, recipeId: next.id, advanceCursor: true });
     router.replace(`/rezepte/${next.id}?tag=${dayIndex}`);
   };

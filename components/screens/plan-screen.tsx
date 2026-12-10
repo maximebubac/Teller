@@ -1,11 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowDownRight, SlidersHorizontal } from "lucide-react";
 import { DAY_SHORT, weekLabel } from "@/lib/core/dates";
 import { formatEuro, formatEuroCompact } from "@/lib/core/format";
-import { cheapenPlan, shufflePlan } from "@/lib/planner/swap";
+import type { Recipe } from "@/lib/core/types";
+import { cheapenPlan, optimizePlan } from "@/lib/planner/optimizer";
+import { scorePlan } from "@/lib/planner/score";
 import { ModeChips, modeDescription } from "../mode-chips";
 import { useTeller } from "../teller-provider";
 import { isApproximate } from "@/lib/planner/evaluate";
@@ -20,21 +23,43 @@ import { PillButton } from "../ui/pill-button";
 const fade = { initial: { opacity: 0 }, animate: { opacity: 1 }, exit: { opacity: 0 }, transition: { duration: 0.2 } };
 
 export function PlanScreen() {
-  const { state, dispatch, now, days, evaluation, totalOf, recipes, recipeById, preferences } = useTeller();
+  const { state, dispatch, now, days, evaluation, recipes, preferences, planContext, fullPlan } = useTeller();
   const { settings } = state;
   const deficit = evaluation.totalCents - settings.budgetCents;
+  // Gilt nur für die Einstellungen, unter denen gespart wurde
+  const settingsKey = `${settings.mode}|${settings.budgetCents}|${settings.persons}|${settings.meals}|${state.plan.join(",")}`;
+  const [overFor, setOverFor] = useState<string | null>(null);
+  const stillOver = overFor === settingsKey;
+
+  /** Setzt die geplanten Tage und füllt die übrigen (über der Mahlzeitenzahl) mit bisherigen Rezepten auf. */
+  const commit = (active: readonly Recipe[], reseed = false) => {
+    dispatch({ type: "setPlan", plan: planIds(active).split(","), reseed });
+  };
 
   const replan = () => {
-    // TODO(Etappe 4): Optimierer statt Zufallsplan (Budget, Angebote, geteilte Zutaten).
-    const shuffled = shufflePlan(recipes, preferences, 7, state.planSeed + 1).map((r) => r.id);
-    if (shuffled.length === 7) dispatch({ type: "setPlan", plan: shuffled, reseed: true });
+    const previous = days.map((d) => d.recipe.id);
+    const result = optimizePlan(recipes, { ...planContext, previous }, {
+      days: settings.meals,
+      seed: state.planSeed + 1,
+      preferences,
+    });
+    if (result.plan.length === settings.meals) commit(result.plan, true);
+    setOverFor(null);
+  };
+
+  const planIds = (active: readonly Recipe[]) => {
+    const ids = active.map((r) => r.id);
+    const rest = fullPlan.map((r) => r.id).filter((id) => !ids.includes(id));
+    return [...ids, ...rest, ...fullPlan.map((r) => r.id)].slice(0, 7).join(",");
   };
 
   const cheapen = () => {
-    const full = state.plan.map((id) => recipeById.get(id) ?? days[0].recipe);
-    const active = full.slice(0, settings.meals);
-    const cheaper = cheapenPlan(active, recipes, preferences, settings.budgetCents, totalOf);
-    dispatch({ type: "setPlan", plan: [...cheaper, ...full.slice(settings.meals)].map((r) => r.id) });
+    const result = cheapenPlan(days.map((d) => d.recipe), recipes, planContext, preferences);
+    commit(result.plan);
+    // Die Suche endet im besten erreichbaren Plan – reicht es dann nicht, hilft erneutes Tippen nicht.
+    if (scorePlan(result.plan, planContext).breakdown.overBudgetCents > 0) {
+      setOverFor(`${settings.mode}|${settings.budgetCents}|${settings.persons}|${settings.meals}|${planIds(result.plan)}`);
+    }
   };
 
   return (
@@ -89,11 +114,19 @@ export function PlanScreen() {
             <Card className="flex flex-col gap-3 p-4">
               <p className="text-[15px]">
                 Mit {settings.mode === "alle" ? "der günstigsten Kombi" : modeDescription(settings.mode)} fehlen{" "}
-                <span className="font-semibold text-accent tabular-nums">{formatEuro(deficit)}</span>.
+                <span className="font-semibold text-accent tabular-nums">{formatEuro(deficit)}</span>
+                {stillOver ? "." : " – günstigere Rezepte vorschlagen?"}
               </p>
-              <PillButton variant="quiet" className="self-start bg-line hover:bg-raised" onClick={cheapen}>
-                Günstigere Rezepte vorschlagen
-              </PillButton>
+              {stillOver ? (
+                <p className="text-[14px] text-ink-2">
+                  Günstiger geht es mit deinen Rezepten nicht. Budget erhöhen, weniger Abendessen planen
+                  {settings.mode === "alle" ? "" : " oder einen anderen Laden wählen"}.
+                </p>
+              ) : (
+                <PillButton variant="quiet" className="self-start bg-line hover:bg-raised" onClick={cheapen}>
+                  Günstigere Rezepte vorschlagen
+                </PillButton>
+              )}
             </Card>
           </motion.div>
         )}

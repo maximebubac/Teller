@@ -90,6 +90,9 @@ export interface ListItem {
   store: StoreId;
   packs: number;
   quantityLabel: string;
+  /** Benötigte Menge und Packungsgröße in Basiseinheit (für Reste-Bewertung) */
+  neededQty: number;
+  packAmount: number;
   totalCents: number;
   /** Ersparnis gegenüber dem Normalpreis im selben Laden */
   savedCents: number;
@@ -202,6 +205,8 @@ export function evaluateForStores(
       store: choice.store,
       packs,
       quantityLabel: quantityLabel(product, packs, choice),
+      neededQty: need.qty,
+      packAmount: choice.packAmount,
       totalCents: packs * choice.packCents,
       savedCents: choice.isOffer ? packs * (choice.regularCents - choice.packCents) : 0,
       isOffer: choice.isOffer,
