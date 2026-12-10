@@ -40,6 +40,9 @@ export function DiscoverScreen() {
     .filter(({ recipe }) => source === "alle" || recipe.source.kind === source)
     .map(({ recipe, rank }) => ({ recipe, rank, pricing: priceOf(recipe) }))
     .sort((a, b) => {
+      // Unvollständige Rezepte (ohne verlässlichen Preis) immer ans Ende
+      const incomplete = Number(a.recipe.status === "unvollstaendig") - Number(b.recipe.status === "unvollstaendig");
+      if (incomplete !== 0) return incomplete;
       if (sort === "angebote") return b.pricing.offerCount - a.pricing.offerCount || a.pricing.perPortionCents - b.pricing.perPortionCents;
       if (sort === "beliebtheit") return (b.recipe.source.views ?? 0) - (a.recipe.source.views ?? 0) || a.rank - b.rank;
       return a.pricing.missingCount - b.pricing.missingCount || a.pricing.perPortionCents - b.pricing.perPortionCents;
@@ -101,7 +104,7 @@ export function DiscoverScreen() {
       )}
       <p className="mt-1 px-1 text-[13px] text-ink-3">
         {feedInfo.kind === "ki-websuche" && feedInfo.day
-          ? `Per KI-Websuche gefunden am ${formatDay(feedInfo.day)}. Inhalte stammen aus den verlinkten Originalen.`
+          ? `Per KI-Websuche gefunden (${formatDay(feedInfo.day)}) – Inhalte stammen aus den verlinkten Originalen.`
           : "Beispieldaten. Mit Claude-Schlüssel sucht Teller täglich nach Rezepten, die gerade viral sind."}
       </p>
       <DayPickerSheet

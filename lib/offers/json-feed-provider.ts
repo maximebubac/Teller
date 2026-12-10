@@ -29,13 +29,18 @@ export class JsonFeedProvider implements OfferProvider {
   async fetchOffers(plz: string, stores: readonly StoreId[]): Promise<unknown[]> {
     const fetchImpl = this.options.fetchImpl ?? fetch;
     const url = this.url.replace("{plz}", encodeURIComponent(plz));
-    const res = await fetchImpl(url, {
-      headers: {
-        accept: "application/json",
-        ...(this.options.token ? { authorization: `Bearer ${this.options.token}` } : {}),
-      },
-      signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
-    });
+    let res: Response;
+    try {
+      res = await fetchImpl(url, {
+        headers: {
+          accept: "application/json",
+          ...(this.options.token ? { authorization: `Bearer ${this.options.token}` } : {}),
+        },
+        signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
+      });
+    } catch {
+      throw new Error("Der Angebots-Feed ist gerade nicht erreichbar.");
+    }
     if (!res.ok) throw new Error(`Angebots-Feed antwortet mit ${res.status}`);
     const parsed = FeedSchema.safeParse(await res.json());
     if (!parsed.success) throw new Error("Angebots-Feed: erwartet ein Array oder { offers: [...] }");

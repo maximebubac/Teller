@@ -151,10 +151,15 @@ export class OpenPricesProvider implements OfferProvider {
       url.searchParams.set("order_by", "-date");
       url.searchParams.set("size", "100");
       url.searchParams.set("page", String(page));
-      const res = await fetchImpl(url, {
-        headers: { accept: "application/json", "user-agent": "Teller/0.6 (privater Essensplaner)" },
-        signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
-      });
+      let res: Response;
+      try {
+        res = await fetchImpl(url, {
+          headers: { accept: "application/json", "user-agent": "Teller/0.6 (privater Essensplaner)" },
+          signal: AbortSignal.timeout(this.options.timeoutMs ?? 10_000),
+        });
+      } catch {
+        throw new Error("Open Prices ist gerade nicht erreichbar.");
+      }
       if (!res.ok) throw new Error(`Open Prices antwortet mit ${res.status}`);
       const body = PageSchema.safeParse(await res.json());
       if (!body.success) throw new Error("Open Prices: unerwartetes Antwortformat");
