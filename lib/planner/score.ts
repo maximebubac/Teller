@@ -1,7 +1,7 @@
 import type { Recipe } from "@/lib/core/types";
 import type { ShoppingMode, StoreId } from "@/lib/core/stores";
 import { plannerConfig, type PlannerConfig } from "./config";
-import { evaluatePlan, type PlanEvaluation, type ProductLookup } from "./evaluate";
+import { evaluatePlan, type PlanEvaluation, type ProductLookup, type Stock } from "./evaluate";
 
 /**
  * Bewertungsfunktion des Planers – kleiner ist besser, Einheit Cent.
@@ -21,6 +21,8 @@ export interface PlanContext {
   previous?: readonly string[];
   /** Plan, der möglichst erhalten bleiben soll („Günstiger“) – je Tag die Rezept-ID */
   keep?: readonly string[];
+  /** Vorrat zu Hause (Basiseinheit je Produkt) */
+  stock?: Stock;
 }
 
 export type BudgetUse = "ausschoepfen" | "sparen";
@@ -32,6 +34,8 @@ export interface ScoreBreakdown {
   underTargetCents: number;
   offers: number;
   shared: number;
+  /** Produkte, die aus dem Vorrat kommen */
+  stockUsed: number;
   wasteCents: number;
   extraStores: number;
   adjacentSameKind: number;
@@ -55,7 +59,7 @@ export interface PlanScore {
 export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore {
   const config = ctx.config ?? plannerConfig;
   const w = config.weights;
-  const evaluation = evaluatePlan(plan, ctx.persons, ctx.mode, ctx.favoriteStores, ctx.products, config);
+  const evaluation = evaluatePlan(plan, ctx.persons, ctx.mode, ctx.favoriteStores, ctx.products, config, ctx.stock);
 
   const offers = evaluation.items.filter((i) => i.isOffer).length;
   const shared = evaluation.items.filter((i) => i.recipeIds.length >= 2).length;
@@ -89,6 +93,7 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
     underTargetCents: Math.max(0, Math.round(ctx.budgetCents * config.budgetTargetShare) - evaluation.totalCents),
     offers,
     shared,
+    stockUsed: evaluation.fromStock.length,
     wasteCents: Math.round(wasteCents),
     extraStores: Math.max(0, evaluation.stores.length - 1),
     adjacentSameKind,
@@ -113,7 +118,8 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
     costTerm +
     breakdown.overBudgetCents * w.overBudgetFactor -
     offers * w.offerBonusCents -
-    shared * w.sharedIngredientBonusCents +
+    shared * w.sharedIngredientBonusCents -
+    breakdown.stockUsed * w.stockUseBonusCents +
     breakdown.wasteCents * w.wasteFactor +
     breakdown.extraStores * config.extraStorePenaltyCents +
     adjacentSameKind * w.adjacentKindPenaltyCents +

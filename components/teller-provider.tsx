@@ -4,6 +4,7 @@ import { MotionConfig } from "framer-motion";
 import { useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from "react";
 import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
+import { rollStock } from "@/lib/app/stock";
 import { startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { Product, Recipe } from "@/lib/core/types";
 import type { StoreId } from "@/lib/core/stores";
@@ -116,9 +117,11 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
     [settings.diet, settings.exclusions],
   );
 
+  const stock = useMemo(() => new Map(Object.entries(state.stock)), [state.stock]);
+
   const evaluation = useMemo(
-    () => evaluatePlan(recipes, settings.persons, settings.mode, settings.favoriteStores, productById),
-    [recipes, settings.persons, settings.mode, settings.favoriteStores, productById],
+    () => evaluatePlan(recipes, settings.persons, settings.mode, settings.favoriteStores, productById, undefined, stock),
+    [recipes, settings.persons, settings.mode, settings.favoriteStores, productById, stock],
   );
 
   const priceOf = useCallback(
@@ -128,8 +131,8 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
 
   const totalOf = useCallback(
     (plan: readonly Recipe[]) =>
-      evaluatePlan(plan, settings.persons, settings.mode, settings.favoriteStores, productById).totalCents,
-    [settings.persons, settings.mode, settings.favoriteStores, productById],
+      evaluatePlan(plan, settings.persons, settings.mode, settings.favoriteStores, productById, undefined, stock).totalCents,
+    [settings.persons, settings.mode, settings.favoriteStores, productById, stock],
   );
 
   const planContext = useMemo<PlanContext>(
@@ -140,8 +143,9 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
       products: productById,
       budgetCents: settings.budgetCents,
       budgetUse: settings.budgetUse,
+      stock,
     }),
-    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse],
+    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse, stock],
   );
 
   // Neue Woche → neuer Plan: nach Budget, Angeboten und Vorlieben, ohne die Gerichte der letzten zwei Wochen.
@@ -151,12 +155,14 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
     if (!week || state.planWeek === week || library.length < 7) return;
     const timer = window.setTimeout(() => {
       const previous = [...(state.planWeek ? state.plan : []), ...state.history.flat()];
-      const result = optimizePlan(library, { ...planContext, previous }, {
+      // Echte neue Woche (nicht „neu berechnen“): Vorrat fortschreiben, bevor neu geplant wird
+      const nextStock = state.planWeek && state.planWeek < week ? rollStock(state.stock, evaluation, state.checked, productById) : undefined;
+      const result = optimizePlan(library, { ...planContext, previous, stock: nextStock ? new Map(Object.entries(nextStock)) : stock }, {
         days: 7,
         seed: Number(week.replaceAll("-", "")),
         preferences,
       });
-      if (result.plan.length === 7) dispatch({ type: "newWeek", week, plan: result.plan.map((r) => r.id) });
+      if (result.plan.length === 7) dispatch({ type: "newWeek", week, plan: result.plan.map((r) => r.id), stock: nextStock });
     }, 50);
     return () => window.clearTimeout(timer);
     // Nur beim Wochenwechsel; Änderungen an Plan oder Einstellungen lösen keinen Neuplan aus.

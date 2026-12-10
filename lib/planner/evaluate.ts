@@ -115,6 +115,23 @@ export interface ExtraItem {
   recipeIds: string[];
 }
 
+/** Vorrat zu Hause: Menge je Produkt in Basiseinheit (g, ml, Stück) */
+export type Stock = ReadonlyMap<string, number>;
+
+/** Was der Plan aus dem Vorrat nimmt */
+export interface StockUse {
+  productId: string;
+  name: string;
+  /** Aus dem Vorrat genommen */
+  usedQty: number;
+  /** Bedarf des Plans insgesamt */
+  neededQty: number;
+  unit: "g" | "ml" | "stk";
+  /** Vorrat deckt den ganzen Bedarf – nichts zu kaufen */
+  complete: boolean;
+  recipeIds: string[];
+}
+
 export interface PlanEvaluation {
   /** Genutzte Läden in Routen-Reihenfolge */
   stores: StoreId[];
@@ -126,6 +143,8 @@ export interface PlanEvaluation {
   missing: MissingItem[];
   /** Zutaten ohne Preis (noch keinem Produkt zugeordnet) */
   extras: ExtraItem[];
+  /** Aus dem Vorrat genommen (wird nicht gekauft bzw. nur der Rest) */
+  fromStock: StockUse[];
   estimated: boolean;
 }
 
@@ -181,13 +200,30 @@ export function collectExtras(recipes: readonly Recipe[], persons: number): Extr
 
 type Needs = ReturnType<typeof aggregateNeeds>;
 
+/** Zieht den Vorrat vom Bedarf ab. */
+export function applyStock(needs: Needs, stock?: Stock): { rest: Needs; used: Omit<StockUse, "name" | "unit">[] } {
+  if (!stock || stock.size === 0) return { rest: needs, used: [] };
+  const rest: Needs = new Map();
+  const used: Omit<StockUse, "name" | "unit">[] = [];
+  for (const [productId, need] of needs) {
+    const have = stock.get(productId) ?? 0;
+    const take = Math.min(have, need.qty);
+    if (take > 1e-9) {
+      used.push({ productId, usedQty: take, neededQty: need.qty, complete: take >= need.qty - 1e-9, recipeIds: need.recipeIds });
+    }
+    if (need.qty - take > 1e-9) rest.set(productId, { ...need, qty: need.qty - take });
+  }
+  return { rest, used };
+}
+
 export function evaluateForStores(
   recipes: readonly Recipe[],
   persons: number,
   stores: readonly StoreId[],
   products: ProductLookup,
-  needs: Needs = aggregateNeeds(recipes, persons),
+  prepared: { rest: Needs; used: Omit<StockUse, "name" | "unit">[] } = { rest: aggregateNeeds(recipes, persons), used: [] },
 ): PlanEvaluation {
+  const needs = prepared.rest;
   const items: ListItem[] = [];
   const missing: MissingItem[] = [];
 
@@ -242,6 +278,10 @@ export function evaluateForStores(
     items,
     missing,
     extras: collectExtras(recipes, persons),
+    fromStock: prepared.used.flatMap((u) => {
+      const product = products.get(u.productId);
+      return product ? [{ ...u, name: product.name, unit: product.pack.unit }] : [];
+    }),
     estimated: items.some((i) => i.estimated),
   };
 }
@@ -298,10 +338,12 @@ export function evaluatePlan(
   favoriteStores: readonly StoreId[],
   products: ProductLookup,
   config: PlannerConfig = plannerConfig,
+  stock?: Stock,
 ): PlanEvaluation {
-  if (mode !== "alle") return evaluateForStores(recipes, persons, [mode], products);
+  const prepared = applyStock(aggregateNeeds(recipes, persons), stock);
+  if (mode !== "alle") return evaluateForStores(recipes, persons, [mode], products, prepared);
 
-  const needs = aggregateNeeds(recipes, persons);
+  const needs = prepared.rest;
   let best: StoreId[] | null = null;
   let bestScore = Infinity;
   let bestStores = Infinity;
@@ -313,7 +355,7 @@ export function evaluatePlan(
       bestStores = storeCount;
     }
   }
-  return evaluateForStores(recipes, persons, best ?? [], products, needs);
+  return evaluateForStores(recipes, persons, best ?? [], products, prepared);
 }
 
 export interface IngredientPrice {

@@ -1,7 +1,8 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, House, X } from "lucide-react";
+import { stockLabel } from "@/lib/app/stock";
 import { AISLES, AISLE_LABEL } from "@/lib/core/types";
 import { STORE_LABEL } from "@/lib/core/stores";
 import { formatEuro } from "@/lib/core/format";
@@ -89,11 +90,16 @@ export function ListScreen() {
                 }}
                 checked={Boolean(state.checked[item.productId])}
                 onToggle={() => dispatch({ type: "toggleChecked", productId: item.productId })}
+                onHave={() =>
+                  dispatch({ type: "setStock", productId: item.productId, qty: (state.stock[item.productId] ?? 0) + item.neededQty })
+                }
               />
             ))}
           </ListCard>
         </section>
       ))}
+
+      <StockSection />
 
       {missing.length > 0 && (
         <section className="mt-7">
@@ -158,15 +164,76 @@ interface RowContent {
   animationKey?: string;
 }
 
-function ChecklistRow({ item, checked, onToggle }: { item: RowContent; checked: boolean; onToggle: () => void }) {
+/** Vorrat zu Hause: was der Plan davon nimmt, Reste der Vorwochen, zurück auf die Liste. */
+function StockSection() {
+  const { state, dispatch, evaluation, productById, recipeById } = useTeller();
+  const entries = Object.entries(state.stock).flatMap(([productId, qty]) => {
+    const product = productById.get(productId);
+    return product ? [{ productId, qty, product, use: evaluation.fromStock.find((u) => u.productId === productId) }] : [];
+  });
+  if (entries.length === 0) return null;
+  entries.sort((a, b) => Number(Boolean(b.use)) - Number(Boolean(a.use)) || a.product.name.localeCompare(b.product.name, "de"));
+
   return (
-    <li>
+    <section className="mt-7" aria-labelledby="vorrat-titel">
+      <div className="mb-2.5 flex items-baseline justify-between px-1">
+        <h2 id="vorrat-titel" className="label-caps font-semibold text-ink-2">
+          Vorrat zu Hause
+        </h2>
+        <span className="text-[13px] text-ink-3">wird nicht gekauft</span>
+      </div>
+      <ListCard>
+        {entries.map(({ productId, qty, product, use }) => (
+          <li key={productId} className="flex min-h-[60px] items-center gap-3 pl-5 pr-2">
+            <House size={18} strokeWidth={1.8} className="shrink-0 text-save" aria-hidden="true" />
+            <span className="min-w-0 flex-1 py-2">
+              <span className="block truncate text-[17px]">{product.name}</span>
+              <span className="block truncate text-[13px] text-ink-3">
+                {use
+                  ? `${stockLabel(use.usedQty, use.unit)} für ${use.recipeIds.map((id) => recipeById.get(id)?.shortTitle ?? id).join(", ")}${use.complete ? "" : " · Rest wird gekauft"}`
+                  : "diese Woche nicht gebraucht"}
+              </span>
+            </span>
+            <span className="shrink-0 text-[14px] text-ink-2">{stockLabel(qty, product.pack.unit)}</span>
+            <button
+              type="button"
+              onClick={() => dispatch({ type: "setStock", productId, qty: null })}
+              aria-label={`${product.name} aus dem Vorrat entfernen`}
+              className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:text-ink"
+            >
+              <X size={18} strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ListCard>
+      <p className="mt-2 px-1 text-[13px] leading-snug text-ink-3">
+        Mit dem Häuschen bei einem Artikel trägst du ein, was du schon da hast. Reste von Nudeln, Dosen, Gewürzen und
+        Tiefkühlware übernimmt Teller zur neuen Woche automatisch, wenn du sie abgehakt (also gekauft) hast.
+      </p>
+    </section>
+  );
+}
+
+function ChecklistRow({
+  item,
+  checked,
+  onToggle,
+  onHave,
+}: {
+  item: RowContent;
+  checked: boolean;
+  onToggle: () => void;
+  /** „Hab ich da“ – kommt in den Vorrat statt auf die Liste */
+  onHave?: () => void;
+}) {
+  return (
+    <li className="flex items-center">
       <button
         type="button"
         role="checkbox"
         aria-checked={checked}
         onClick={onToggle}
-        className="flex min-h-[60px] w-full items-center gap-4 px-5 text-left"
+        className={`flex min-h-[60px] min-w-0 flex-1 items-center gap-4 text-left ${onHave ? "pl-5" : "px-5"}`}
       >
         <span
           className={`flex size-[26px] shrink-0 items-center justify-center rounded-full transition-colors duration-200 ${
@@ -199,6 +266,17 @@ function ChecklistRow({ item, checked, onToggle }: { item: RowContent; checked: 
           </span>
         </span>
       </button>
+      {onHave && (
+        <button
+          type="button"
+          onClick={onHave}
+          aria-label={`${item.name}: hab ich zu Hause`}
+          title="Hab ich zu Hause"
+          className="flex size-11 shrink-0 items-center justify-center rounded-full text-ink-3 transition-colors hover:text-ink"
+        >
+          <House size={18} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      )}
     </li>
   );
 }

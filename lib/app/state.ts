@@ -2,6 +2,7 @@ import { z } from "zod";
 import { STORE_IDS, type ShoppingMode, type StoreId } from "@/lib/core/stores";
 import type { DietPreference } from "@/lib/planner/preferences";
 import type { BudgetUse } from "@/lib/planner/score";
+import { cleanStock, MAX_STOCK_ENTRIES, type StockMap } from "./stock";
 
 export interface Settings {
   budgetCents: number;
@@ -37,6 +38,8 @@ export interface AppState {
   planWeek: string | null;
   /** Pläne der letzten Wochen (neueste zuerst) – damit sich Gerichte nicht schnell wiederholen */
   history: string[][];
+  /** Vorrat zu Hause: Menge je Produkt in g, ml oder Stück */
+  stock: StockMap;
 }
 
 /** So viele vergangene Wochen meidet der automatische Wochenplan. */
@@ -66,6 +69,7 @@ export function createInitialState(plan: string[]): AppState {
     welcomeDone: false,
     planWeek: null,
     history: [],
+    stock: {},
   };
 }
 
@@ -82,7 +86,10 @@ export type Action =
   | { type: "toggleChecked"; productId: string }
   | { type: "clearChecked" }
   | { type: "finishWelcome" }
-  | { type: "newWeek"; week: string; plan: string[] }
+  /** Neue Woche: neuer Plan, optional der fortgeschriebene Vorrat (Verbrauch und Reste der Vorwoche) */
+  | { type: "newWeek"; week: string; plan: string[]; stock?: StockMap }
+  /** Vorrat eines Produkts setzen (null = entfernen) */
+  | { type: "setStock"; productId: string; qty: number | null }
   /** Plan der laufenden Woche mit den aktuellen Einstellungen neu berechnen lassen (z. B. nach Budget-Änderung) */
   | { type: "requestReplan" }
   | { type: "replace"; state: AppState };
@@ -186,7 +193,15 @@ export function reducer(state: AppState, action: Action): AppState {
         history,
         checked: {},
         swapCursor: Array(7).fill(0),
+        stock: action.stock ? cleanStock(action.stock) : state.stock,
       };
+    }
+    case "setStock": {
+      const stock = { ...state.stock };
+      if (action.qty === null || action.qty <= 0) delete stock[action.productId];
+      else if (!(action.productId in stock) && Object.keys(stock).length >= MAX_STOCK_ENTRIES) return state;
+      else stock[action.productId] = action.qty;
+      return { ...state, stock: cleanStock(stock) };
     }
     case "replace":
       return action.state;
@@ -225,6 +240,7 @@ const StoredStateSchema = z.object({
     .nullable()
     .catch(null),
   history: z.array(z.array(z.string()).max(7)).max(HISTORY_WEEKS).catch([]),
+  stock: z.record(z.string(), z.number()).catch({}).transform(cleanStock),
 });
 
 /**
