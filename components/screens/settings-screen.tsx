@@ -397,7 +397,7 @@ function HouseholdSettings() {
           className={`relative h-[31px] w-[51px] shrink-0 rounded-full transition-colors ${on ? "bg-save" : "bg-raised"}`}
         >
           <span
-            className={`absolute top-[2px] size-[27px] rounded-full bg-white transition-transform ${on ? "translate-x-[22px]" : "translate-x-[2px]"}`}
+            className={`absolute left-0 top-[2px] size-[27px] rounded-full bg-white transition-transform ${on ? "translate-x-[22px]" : "translate-x-[2px]"}`}
             aria-hidden="true"
           />
         </button>
