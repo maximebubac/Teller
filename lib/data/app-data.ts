@@ -7,6 +7,7 @@ import { currentOffers, refreshOffers, type SourceStatus } from "@/lib/offers/se
 import type { MatchedOffer } from "@/lib/offers/types";
 import { CATALOG } from "@/lib/prices/catalog";
 import { buildProducts, resolvePrices } from "@/lib/prices/price-book";
+import { hasAiKey, recipeSourceStatuses, type RecipeSourceStatus } from "@/lib/sources/registry";
 
 export const PLZ_COOKIE = "teller_plz";
 export const DEFAULT_PLZ = "10115";
@@ -21,11 +22,23 @@ export interface AppData {
   products: Product[];
   offers: MatchedOffer[];
   sources: SourceStatus[];
+  /** Rezeptquellen und ihr Zustand (für Einstellungen und Import-Hinweise) */
+  recipeSources: RecipeSourceStatus[];
+  /** Claude-Schlüssel hinterlegt – Beschreibungen können ausgelesen werden */
+  aiAvailable: boolean;
 }
 
 /** Alles, was die Oberfläche braucht – Angebote höchstens einmal pro Tag und PLZ neu abgerufen. */
 export async function loadAppData(db: Db, plz: string, now = new Date()): Promise<AppData> {
   const sources = await refreshOffers(db, plz, createProviders(), { now });
   const [recipes, rows, offers] = await Promise.all([listRecipes(db), listPriceRows(db), currentOffers(db, plz, now)]);
-  return { plz, recipes, products: buildProducts(CATALOG, resolvePrices(rows), offers), offers, sources };
+  return {
+    plz,
+    recipes,
+    products: buildProducts(CATALOG, resolvePrices(rows), offers),
+    offers,
+    sources,
+    recipeSources: recipeSourceStatuses(),
+    aiAvailable: hasAiKey(),
+  };
 }

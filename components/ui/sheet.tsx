@@ -44,7 +44,7 @@ export function Sheet({ open, onClose, title, children }: SheetProps) {
             role="dialog"
             aria-modal="true"
             aria-label={title}
-            className="relative w-full max-w-[480px] rounded-t-[24px] bg-card px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)]"
+            className="relative max-h-[92dvh] w-full max-w-[480px] overflow-y-auto overscroll-contain rounded-t-[24px] bg-card px-5 pt-3 pb-[calc(env(safe-area-inset-bottom)+20px)]"
             initial={{ y: "100%" }}
             animate={{ y: 0 }}
             exit={{ y: "100%" }}

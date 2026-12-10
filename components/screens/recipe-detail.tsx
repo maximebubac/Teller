@@ -4,13 +4,15 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeftRight, ChevronLeft, ExternalLink, Trash2 } from "lucide-react";
-import { DAY_LONG, DAY_SHORT } from "@/lib/core/dates";
+import { ArrowLeftRight, Check, ChevronLeft, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { DAY_LONG } from "@/lib/core/dates";
 import { formatAmount, formatEuro } from "@/lib/core/format";
 import type { Ingredient, Recipe } from "@/lib/core/types";
 import { isApproximate, type IngredientPrice } from "@/lib/planner/evaluate";
 import { unitLabel } from "@/lib/recipes/units";
 import { rankSwapCandidates } from "@/lib/planner/optimizer";
+import { DayPickerSheet } from "../day-picker-sheet";
+import { RecipeEditor } from "../recipe-editor";
 import { BowlIllustration, VideoThumb } from "../recipe-visual";
 import { RemoteImage } from "../remote-image";
 import { useTeller } from "../teller-provider";
@@ -18,7 +20,6 @@ import { AnimatedEuro } from "../ui/animated-euro";
 import { StoreBadge } from "../ui/badges";
 import { IconButton } from "../ui/icon-button";
 import { Segmented } from "../ui/segmented";
-import { Sheet } from "../ui/sheet";
 
 type Tab = "zutaten" | "zubereitung";
 
@@ -42,11 +43,15 @@ export function RecipeDetail({
   dayParam: number | null;
 }) {
   const router = useRouter();
-  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext } = useTeller();
+  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext, aiAvailable } = useTeller();
   const [tab, setTab] = useState<Tab>("zutaten");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [editorOpen, setEditorOpen] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState<string | null>(null);
 
   const recipe = recipeById.get(initialRecipe.id) ?? initialRecipe;
   const { persons, meals } = state.settings;
@@ -59,6 +64,33 @@ export function RecipeDetail({
   const social = recipe.source.kind !== "web";
   const incomplete = recipe.status === "unvollstaendig";
   const approx = isApproximate(pricing);
+  const suggestedCount = recipe.ingredients.filter((i) => i.qtySuggested).length;
+  // Nur noch Mengenvorschläge offen: dann reicht der Vorschlags-Hinweis
+  const onlySuggestionsMissing = suggestedCount > 0 && recipe.ingredients.length > 0 && recipe.steps.length > 0;
+
+  const openEditor = () => {
+    setEditorKey((k) => k + 1);
+    setEditorOpen(true);
+  };
+
+  /** „Mengen passen“: KI-Vorschläge übernehmen */
+  const confirmSuggestions = async () => {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const res = await fetch(`/api/recipes/${encodeURIComponent(recipe.id)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ action: "bestaetigen" }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      router.refresh();
+    } catch {
+      setConfirmError("Das hat nicht geklappt. Bitte erneut versuchen.");
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   const back = () => (window.history.length > 1 ? router.back() : router.push("/plan"));
 
@@ -70,12 +102,6 @@ export function RecipeDetail({
     const next = ranked[state.swapCursor[dayIndex] % ranked.length];
     dispatch({ type: "setDay", dayIndex, recipeId: next.id, advanceCursor: true });
     router.replace(`/rezepte/${next.id}?tag=${dayIndex}`);
-  };
-
-  const addToDay = (day: number) => {
-    dispatch({ type: "setDay", dayIndex: day, recipeId: recipe.id });
-    setPickerOpen(false);
-    router.push("/plan");
   };
 
   const remove = async () => {
@@ -105,7 +131,7 @@ export function RecipeDetail({
     <main className="pb-[calc(env(safe-area-inset-bottom)+112px)]">
       <div className="relative h-[232px] overflow-hidden bg-card">
         {social ? (
-          <VideoThumb tint={recipe.tint} className="h-full" />
+          <VideoThumb tint={recipe.tint} imageUrl={recipe.imageUrl} className="h-full" />
         ) : (
           <RemoteImage
             src={recipe.imageUrl}
@@ -143,22 +169,72 @@ export function RecipeDetail({
             </span>
           )}
         </p>
-        {incomplete && (
-          <p className="mt-3 rounded-[14px] bg-card px-4 py-3 text-[14px] text-ink-2">
-            <span className="font-semibold text-ink">Unvollständig.</span> Die Quelle liefert nicht alle Angaben
-            {recipe.ingredients.length === 0 ? " (keine Zutaten)" : recipe.steps.length === 0 ? " (keine Zubereitung)" : ""}.
-            Bis dahin wird das Rezept nicht automatisch eingeplant.
-          </p>
+        {incomplete && !onlySuggestionsMissing && (
+          <div className="mt-3 rounded-[14px] bg-card px-4 py-3 text-[14px] text-ink-2">
+            <p>
+              <span className="font-semibold text-ink">Unvollständig.</span>{" "}
+              {recipe.ingredients.length === 0
+                ? "Es fehlen die Zutaten."
+                : recipe.steps.length === 0
+                  ? "Es fehlt die Zubereitung."
+                  : "Die Quelle liefert nicht alle Angaben."}{" "}
+              Bis dahin wird das Rezept nicht automatisch eingeplant.
+            </p>
+            {recipe.imported && (
+              <button
+                type="button"
+                onClick={openEditor}
+                className="mt-2 inline-flex min-h-11 items-center gap-2 font-semibold text-ink underline-offset-2 hover:underline"
+              >
+                <Pencil size={15} strokeWidth={1.8} aria-hidden="true" />
+                Jetzt ergänzen
+              </button>
+            )}
+          </div>
+        )}
+        {suggestedCount > 0 && (
+          <div className="mt-3 rounded-[14px] border border-line px-4 py-3 text-[14px] text-ink-2">
+            <p>
+              <span className="font-semibold text-ink">
+                {suggestedCount === 1 ? "1 Menge ist ein Vorschlag" : `${suggestedCount} Mengen sind Vorschläge`}.
+              </span>{" "}
+              Sie standen nicht in der Beschreibung und wurden von der KI geschätzt (markiert mit „Vorschlag“). Bis du sie
+              bestätigst, wird das Rezept nicht automatisch eingeplant.
+            </p>
+            <div className="mt-2 flex gap-4">
+              <button
+                type="button"
+                onClick={confirmSuggestions}
+                disabled={confirming}
+                className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-ink disabled:opacity-60"
+              >
+                <Check size={16} strokeWidth={2} aria-hidden="true" />
+                Mengen passen
+              </button>
+              <button type="button" onClick={openEditor} className="inline-flex min-h-11 items-center gap-1.5 text-ink-2 hover:text-ink">
+                <Pencil size={15} strokeWidth={1.8} aria-hidden="true" />
+                Anpassen
+              </button>
+            </div>
+            {confirmError && (
+              <p role="alert" className="text-[13px] text-accent">
+                {confirmError}
+              </p>
+            )}
+          </div>
         )}
         <p className="mt-2 text-[14px] text-ink-3">
-          {social ? `Von ${recipe.source.creator} auf ${recipe.source.name}` : `Importiert von ${recipe.source.name}`} ·{" "}
+          {social
+            ? `${recipe.source.creator ? `Von ${recipe.source.creator} auf ` : "Von "}${recipe.source.name}`
+            : `Importiert von ${recipe.source.name}`}{" "}
+          ·{" "}
           <a
             href={recipe.source.url}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-ink-2 underline-offset-2 hover:underline"
           >
-            Original öffnen
+            {social ? "Im Video ansehen" : "Original öffnen"}
             <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
           </a>
         </p>
@@ -187,9 +263,13 @@ export function RecipeDetail({
             aria-label={tab === "zutaten" ? "Zutaten" : "Zubereitung"}
           >
             {tab === "zutaten" && recipe.ingredients.length === 0 ? (
-              <EmptyPanel text="Keine Zutaten gefunden. Im Original nachsehen." />
+              <EmptyPanel
+                text={`Keine Zutaten gefunden. ${recipe.imported ? "Über „Jetzt ergänzen“ eintragen oder im Original nachsehen." : "Im Original nachsehen."}`}
+              />
             ) : tab === "zubereitung" && recipe.steps.length === 0 ? (
-              <EmptyPanel text="Keine Zubereitung gefunden. Im Original nachsehen." />
+              <EmptyPanel
+                text={`Keine Zubereitung gefunden. ${recipe.imported ? "Über „Bearbeiten“ eintragen oder im Original nachsehen." : "Im Original nachsehen."}`}
+              />
             ) : tab === "zutaten" ? (
               <ul className="mt-3 divide-y divide-line border-b border-line">
                 {recipe.ingredients.map((ing, i) => (
@@ -211,19 +291,29 @@ export function RecipeDetail({
           </motion.div>
         </AnimatePresence>
 
-        {recipe.imported && !inPlan && (
-          <div className="mt-8">
+        {recipe.imported && (
+          <div className="mt-8 flex flex-wrap gap-x-6">
             <button
               type="button"
-              onClick={remove}
-              disabled={deleting}
-              className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ink-2 transition-colors hover:text-accent disabled:opacity-60"
+              onClick={openEditor}
+              className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ink-2 transition-colors hover:text-ink"
             >
-              <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
-              {deleting ? "Wird gelöscht …" : "Rezept löschen"}
+              <Pencil size={16} strokeWidth={1.8} aria-hidden="true" />
+              Bearbeiten
             </button>
+            {!inPlan && (
+              <button
+                type="button"
+                onClick={remove}
+                disabled={deleting}
+                className="inline-flex min-h-11 items-center gap-2 text-[15px] text-ink-2 transition-colors hover:text-accent disabled:opacity-60"
+              >
+                <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
+                {deleting ? "Wird gelöscht …" : "Rezept löschen"}
+              </button>
+            )}
             {deleteError && (
-              <p role="alert" className="mt-1 text-[13px] text-accent">
+              <p role="alert" className="mt-1 w-full text-[13px] text-accent">
                 {deleteError}
               </p>
             )}
@@ -254,22 +344,10 @@ export function RecipeDetail({
         </div>
       </div>
 
-      <Sheet open={pickerOpen} onClose={() => setPickerOpen(false)} title="Welchen Tag ersetzen?">
-        <ul className="divide-y divide-line overflow-hidden rounded-[18px] bg-line/40">
-          {days.map(({ dayIndex: d, recipe: current }) => (
-            <li key={d}>
-              <button
-                type="button"
-                onClick={() => addToDay(d)}
-                className="flex min-h-[52px] w-full items-center gap-4 px-4 text-left transition-colors hover:bg-line"
-              >
-                <span className="w-7 text-[15px] font-semibold text-ink-2">{DAY_SHORT[d]}</span>
-                <span className="truncate text-[16px]">{current.title}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Sheet>
+      <DayPickerSheet recipeId={recipe.id} open={pickerOpen} onClose={() => setPickerOpen(false)} onPicked={() => router.push("/plan")} />
+      {recipe.imported && (
+        <RecipeEditor key={editorKey} recipe={recipe} open={editorOpen} onClose={() => setEditorOpen(false)} aiAvailable={aiAvailable} />
+      )}
     </main>
   );
 }
@@ -291,7 +369,13 @@ function IngredientRow({ ingredient, price, amount }: { ingredient: Ingredient; 
       <span className="w-[76px] shrink-0 text-[15px] text-ink-2">{amount}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[17px]">{ingredient.name}</span>
-        {ingredient.note && <span className="block text-[13px] text-ink-3">{ingredient.note}</span>}
+        {(ingredient.note || ingredient.qtySuggested) && (
+          <span className="block text-[13px] text-ink-3">
+            {ingredient.qtySuggested && <span className="font-semibold text-ink-2">Vorschlag</span>}
+            {ingredient.qtySuggested && ingredient.note && " · "}
+            {ingredient.note}
+          </span>
+        )}
       </span>
       {price.isOffer && price.store && <StoreBadge store={price.store} />}
       <span

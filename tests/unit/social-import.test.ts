@@ -314,3 +314,23 @@ describe("KI-Extraktion (nachgebildete API)", () => {
     await expect(createClaudeExtractor(broken, "m")({ caption: CAPTION, platform: "tiktok" })).rejects.toBeInstanceOf(AiError);
   });
 });
+
+describe("Teilen und Feed-Texte", () => {
+  it("findet den Link im geteilten Text", async () => {
+    const { linkFromShare } = await import("@/lib/recipes/shared-link");
+    expect(linkFromShare({ text: "Schau mal! https://vm.tiktok.com/ZMabc123/ 😍" })).toBe("https://vm.tiktok.com/ZMabc123/");
+    expect(linkFromShare({ url: "https://www.instagram.com/reel/abc/", text: "egal" })).toBe("https://www.instagram.com/reel/abc/");
+    expect(linkFromShare({ title: "Rezept (https://www.chefkoch.de/rezepte/1/x.html)." })).toBe("https://www.chefkoch.de/rezepte/1/x.html");
+    expect(linkFromShare({ text: "kein Link" })).toBeNull();
+  });
+
+  it("nennt die Läden je Einkaufsmodus", async () => {
+    const { storesText } = await import("@/lib/planner/evaluate");
+    const base = { recipeId: "x", totalCents: 0, perPortionCents: 0, hasOffer: false, offerCount: 0, estimated: false, missingCount: 0, unmatchedCount: 0 };
+    const ing = (store?: "lidl" | "aldi" | "rewe") => ({ cents: 1, store, isOffer: false, estimated: false, pantry: false, unavailable: false, unmatched: false });
+    expect(storesText({ ...base, ingredients: [ing("lidl")] }, "edeka")).toBe("bei Edeka");
+    expect(storesText({ ...base, ingredients: [ing("lidl"), ing("aldi"), ing("lidl")] }, "alle")).toBe("bei Lidl + Aldi");
+    expect(storesText({ ...base, ingredients: [ing("lidl"), ing("aldi"), ing("rewe")] }, "alle")).toBe("in 3 Läden");
+    expect(storesText({ ...base, ingredients: [ing()] }, "alle")).toBeNull();
+  });
+});

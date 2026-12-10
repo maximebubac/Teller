@@ -1,5 +1,5 @@
 import { AISLE_ORDER, type AisleId, type Product, type Recipe } from "@/lib/core/types";
-import { STORE_IDS, type ShoppingMode, type StoreId } from "@/lib/core/stores";
+import { STORE_IDS, STORE_LABEL, type ShoppingMode, type StoreId } from "@/lib/core/stores";
 import { plannerConfig, type PlannerConfig } from "./config";
 
 /**
@@ -371,4 +371,12 @@ export function comparableCost(pricing: RecipePricing, config: PlannerConfig = p
 /** Preis ist unsicher (geschätzt, fehlende Artikel oder Zutaten ohne Preis) → „≈“ anzeigen */
 export function isApproximate(pricing: RecipePricing): boolean {
   return pricing.estimated || pricing.missingCount > 0 || pricing.unmatchedCount > 0;
+}
+
+/** „bei Edeka“ bzw. in der günstigsten Kombi die tatsächlich genutzten Läden */
+export function storesText(pricing: RecipePricing, mode: ShoppingMode): string | null {
+  if (mode !== "alle") return `bei ${STORE_LABEL[mode]}`;
+  const stores = [...new Set(pricing.ingredients.flatMap((i) => (i.store && !i.pantry ? [i.store] : [])))] as StoreId[];
+  if (stores.length === 0) return null;
+  return stores.length <= 2 ? `bei ${stores.map((s) => STORE_LABEL[s]).join(" + ")}` : `in ${stores.length} Läden`;
 }

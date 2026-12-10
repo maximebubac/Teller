@@ -1,9 +1,9 @@
 import { Play } from "lucide-react";
+import { RemoteImage } from "./remote-image";
 
 /**
- * Bildfläche für Rezepte. Bilder werden nur verlinkt, nie kopiert; solange keine
- * Bild-URL vorliegt, zeigen wir eine ruhige Strichzeichnung.
- * TODO(Etappe 2): Bild-URL aus dem JSON-LD-Import anzeigen (mit next/image remotePatterns).
+ * Bildflächen für Rezepte. Bilder werden nur verlinkt, nie kopiert; solange keine
+ * Bild-URL vorliegt (oder sie nicht lädt), zeigen wir eine ruhige Fläche bzw. Strichzeichnung.
  */
 export function BowlIllustration({ className = "" }: { className?: string }) {
   return (
@@ -17,10 +17,15 @@ export function BowlIllustration({ className = "" }: { className?: string }) {
   );
 }
 
-export function VideoThumb({ tint, className = "" }: { tint?: string; className?: string }) {
+/** Vorschau eines Videos: Vorschaubild des Anbieters (falls vorhanden) mit Play-Symbol. */
+export function VideoThumb({ tint, imageUrl, className = "" }: { tint?: string; imageUrl?: string; className?: string }) {
   return (
-    <div className={`flex items-center justify-center ${className}`} style={{ backgroundColor: tint ?? "var(--color-line)" }}>
-      <Play size={30} strokeWidth={0} fill="currentColor" className="text-ink/85" aria-hidden="true" />
+    <div
+      className={`relative flex items-center justify-center overflow-hidden ${className}`}
+      style={{ backgroundColor: tint ?? "var(--color-line)" }}
+    >
+      {imageUrl && <RemoteImage src={imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover opacity-80" fallback={null} />}
+      <Play size={30} strokeWidth={0} fill="currentColor" className="relative text-ink/85 drop-shadow" aria-hidden="true" />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import type { SourceStatus } from "@/lib/offers/service";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";
 import type { Preferences } from "@/lib/planner/preferences";
 import type { PlanContext } from "@/lib/planner/score";
+import type { RecipeSourceStatus } from "@/lib/sources/registry";
 
 const STORAGE_KEY = "teller:v1";
 
@@ -38,6 +39,8 @@ interface TellerContextValue {
   /** PLZ, für die der Server die Angebote geladen hat */
   offersPlz: string;
   sources: SourceStatus[];
+  recipeSources: RecipeSourceStatus[];
+  aiAvailable: boolean;
   priceOf: (recipe: Recipe) => RecipePricing;
   /** Gesamtpreis eines beliebigen Plans im aktuellen Modus */
   totalOf: (plan: readonly Recipe[]) => number;
@@ -154,13 +157,15 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
             productById,
             offersPlz: data.plz,
             sources: data.sources,
+            recipeSources: data.recipeSources,
+            aiAvailable: data.aiAvailable,
             priceOf,
             totalOf,
             planContext,
             fullPlan,
           }
         : null,
-    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, priceOf, totalOf, planContext, fullPlan],
+    [library, recipeById, preferences, state, now, days, evaluation, offers, productById, data.plz, data.sources, data.recipeSources, data.aiAvailable, priceOf, totalOf, planContext, fullPlan],
   );
 
   return (

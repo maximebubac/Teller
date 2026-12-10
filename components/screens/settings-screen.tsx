@@ -22,7 +22,7 @@ import { Stepper } from "../ui/stepper";
  */
 export function SettingsScreen() {
   const router = useRouter();
-  const { state, dispatch, recipes, preferences, planContext, fullPlan } = useTeller();
+  const { state, dispatch, recipes, preferences, planContext, fullPlan, recipeSources } = useTeller();
   const { settings } = state;
   const [plz, setPlz] = useState(settings.plz);
   const [exclusion, setExclusion] = useState("");
@@ -203,6 +203,28 @@ export function SettingsScreen() {
       </Card>
       <p id="plz-hint" className="mt-2.5 px-1 text-[13px] text-ink-3">
         Angebote werden je Postleitzahl geladen.
+      </p>
+
+      <h2 className="mt-8 mb-3 px-1 text-[15px] text-ink-2">Rezeptquellen</h2>
+      <Card>
+        <ul className="divide-y divide-line">
+          {recipeSources.map((source) => (
+            <li key={source.id} className="flex min-h-[60px] items-center justify-between gap-4 px-5 py-3">
+              <span className="min-w-0">
+                <span className="block text-[17px]">{source.label}</span>
+                <span className="block text-[13px] text-ink-3">{source.note}</span>
+              </span>
+              <span
+                className={`size-2.5 shrink-0 rounded-full ${source.ready ? "bg-save" : "bg-raised"}`}
+                role="img"
+                aria-label={source.ready ? "bereit" : "nicht bereit"}
+              />
+            </li>
+          ))}
+        </ul>
+      </Card>
+      <p className="mt-2.5 px-1 text-[13px] text-ink-3">
+        Ein- und ausschalten über die Datei .env.local (RECIPE_SOURCES, ANTHROPIC_API_KEY, META_OEMBED_TOKEN) – siehe README.
       </p>
     </main>
   );

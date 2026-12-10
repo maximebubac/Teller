@@ -36,7 +36,33 @@ Produkte und Preise um. Das Bild wird nur verlinkt, nie kopiert; „Original öf
 - Fehlen Zutaten oder Schritte, wird das Rezept als **unvollständig** gespeichert und nicht automatisch eingeplant.
 - Zutaten ohne passendes Produkt erscheinen als „ohne Preis“ und auf der Einkaufsliste unter „Ohne Preis“.
 - Salz, Öl, Gewürze usw. gelten als Vorrat und werden nicht eingekauft.
-- TikTok- und Instagram-Links kommen in Etappe 5.
+
+### TikTok und Instagram
+
+Auch Links zu Koch-Videos funktionieren – oder in Android/Chrome direkt **Teilen → Teller**. Teller fragt dafür
+nur die offiziellen oEmbed-Schnittstellen der Plattformen ab (Beschreibung, Creator, Vorschaubild). Es wird
+nichts von den Seiten ausgelesen und kein Video heruntergeladen; „Im Video ansehen“ führt immer zum Original,
+der Creator wird genannt.
+
+- Mit einem Claude-Schlüssel (siehe unten) liest die KI Zutaten, Schritte und Portionen aus der Beschreibung.
+  Fehlt eine Menge, schlägt sie eine vor – solche Mengen sind mit **Vorschlag** markiert, bis du sie mit
+  „Mengen passen“ bestätigst oder anpasst. Schritte werden nie erfunden.
+- Ohne Schlüssel wird nur Titel und Link übernommen; Zutaten trägst du über **Jetzt ergänzen** selbst ein.
+- Instagram braucht ein Meta-App-Token. Ohne Token (oder wenn eine Plattform nicht erreichbar ist) kannst du
+  die Beschreibung des Beitrags selbst einfügen.
+- Jedes importierte Rezept lässt sich über **Bearbeiten** ergänzen (eine Zutat bzw. ein Schritt pro Zeile).
+
+### Schlüssel und Schalter (`.env.local`)
+
+Vorlage: `.env.example` nach `.env.local` kopieren. Alles ist optional.
+
+| Variable | Wofür |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | KI-Auswertung von Video-Beschreibungen (nur auf dem Server, nie im Browser) |
+| `META_OEMBED_TOKEN` | Instagram-oEmbed, Format `APP_ID\|CLIENT_TOKEN` |
+| `RECIPE_SOURCES` | Quellen einzeln abschalten, z. B. `web,tiktok` (Standard: alle) |
+
+Den Zustand aller Quellen zeigen die Einstellungen unter „Rezeptquellen“.
 
 ## Daten
 
@@ -54,10 +80,13 @@ lib/planner       Preis-Auswertung je Einkaufsmodus, Bewertungsfunktion, Optimie
 lib/offers        Angebots-Schema (Zod), Quellen, Matching, täglicher Abruf mit Cache
 lib/prices        Produktkatalog, Startpreise, Preisbasis (Rangfolge Korrektur > Altpreis > Startwert)
 lib/data          Lädt Rezepte, Preise und Angebote für die Oberfläche
-lib/recipes       Import: Extraktion (JSON-LD, Microdata, OpenGraph), Zutaten-Parser, Zuordnung zu Produkten
+lib/recipes       Import: Extraktion (JSON-LD, Microdata, OpenGraph), Social-Import, Zutaten-Parser, Ergänzen
+lib/social        oEmbed-Adapter für TikTok und Instagram
+lib/ai            Claude-Anbindung (nur Server): Rezept aus Video-Beschreibung (Structured Outputs + Zod)
+lib/sources       Rezeptquellen und ihre Schalter (RECIPE_SOURCES)
 lib/db            Datenbank (Drizzle + SQLite): Schema, Migrationen, Rezept-Speicher
 lib/net           Sicherer Seitenabruf (keine internen Adressen, Zeit- und Größenlimit), Rate-Limit
-app/api           Import- und Lösch-Schnittstelle für Rezepte
+app/api           Import, Ergänzen und Löschen von Rezepten, Angebots-Zuordnung, Preiskorrekturen
 lib/mock          Beispiel-Produkte, -Preise und -Rezepte
 scripts           check-import (Live-Test des Imports)
 tests/unit        Vitest; tests/fixtures: nachgebaute Rezeptseiten
@@ -80,3 +109,7 @@ Matching mit Sicherheitswert (unsichere Treffer erst nach Bestätigung), Abruf h
 Etappe 4: Planer mit gewichteter Bewertungsfunktion (`lib/planner/config.ts`: Budget, Angebote, geteilte Zutaten,
 Reste, Läden, Abwechslung) und Optimierer (Greedy mit lokaler Verbesserung) für beide Einkaufsmodi; „Neu planen“,
 „Tauschen“, „Günstigere Rezepte vorschlagen“ und Ernährung/Ausschlüsse nutzen ihn.
+
+Etappe 5: Social-Import (TikTok/Instagram über oEmbed, KI-Extraktion mit Mengenvorschlägen), Rezepte ergänzen,
+„Teilen → Teller“ (Web Share Target), Feed „Gerade viral“ mit Preis je Portion im aktuellen Einkaufsmodus,
+Läden, Angebotszahl und „+ Plan“. Der Feed zeigt noch Beispieldaten.
