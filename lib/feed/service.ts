@@ -1,4 +1,4 @@
-import { addDays, toIsoDate } from "@/lib/core/dates";
+import { addDays, isoWeek, startOfWeek, toIsoDate } from "@/lib/core/dates";
 import type { Recipe } from "@/lib/core/types";
 import type { Db } from "@/lib/db/client";
 import { getJobRun, latestFeed, pruneFeed, replaceFeed, writeJobRun, type FeedEntry, type JobRun } from "@/lib/db/feed-repo";
@@ -9,9 +9,11 @@ import type { RecipeSourceId } from "@/lib/sources/registry";
 import type { ViralSearch } from "./viral-search";
 
 export const VIRAL_JOB = "viral-feed";
-/** Ein Feed gilt so lange als aktuell; danach zeigen wir wieder Beispiele statt veralteter Trends. */
+/** Ein Feed gilt so lange als aktuell; danach zeigen wir wieder „Ideen der Woche“ statt veralteter Trends. */
 export const FEED_MAX_AGE_DAYS = 7;
 const KEEP_DAYS = 14;
+/** So viele „Ideen der Woche“ zeigt der Feed ohne KI-Websuche. */
+export const WEEKLY_IDEAS = 6;
 
 export interface ViralFeedDeps {
   /** null = KI-Websuche aus (kein Schlüssel oder abgeschaltet) */
@@ -87,7 +89,7 @@ export async function refreshViralFeed(
 }
 
 export interface FeedInfo {
-  kind: "ki-websuche" | "beispiele";
+  kind: "ki-websuche" | "ideen";
   /** Tag der Websuche (nur bei ki-websuche) */
   day: string | null;
   /** Rezepte in Feed-Reihenfolge (Rang) */
@@ -96,7 +98,42 @@ export interface FeedInfo {
   lastRun: JobRun | null;
 }
 
-/** Aktueller Feed: Ergebnis der letzten Websuche, sonst die mitgelieferten Beispiele. */
+/** Kleiner, stabiler Hash (FNV-1a) – für eine feste, aber wöchentlich andere Reihenfolge. */
+function hash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+/**
+ * „Ideen der Woche“: jede Woche eine andere Auswahl aus der Teller-Sammlung (und KI-Rezepten),
+ * möglichst verschiedene Gerichtsarten. Gleiche Woche → gleiche Auswahl.
+ */
+export function weeklyIdeas(recipes: readonly Recipe[], now = new Date(), count = WEEKLY_IDEAS): string[] {
+  const monday = startOfWeek(now);
+  const key = `${monday.getFullYear()}-${isoWeek(monday)}`;
+  const pool = recipes
+    .filter((r) => (r.source.kind === "teller" || r.source.kind === "ki") && r.status !== "unvollstaendig")
+    .map((r) => ({ r, order: hash(`${key}:${r.id}`) }))
+    .sort((a, b) => a.order - b.order)
+    .map(({ r }) => r);
+  const picked: Recipe[] = [];
+  const kinds = new Set<string>();
+  for (const r of pool) {
+    if (picked.length >= count) break;
+    if (!kinds.has(r.kind)) {
+      picked.push(r);
+      kinds.add(r.kind);
+    }
+  }
+  for (const r of pool) {
+    if (picked.length >= count) break;
+    if (!picked.includes(r)) picked.push(r);
+  }
+  return picked.map((r) => r.id);
+}
+
+/** Aktueller Feed: Ergebnis der letzten Websuche, sonst „Ideen der Woche“. */
 export async function currentFeed(db: Db, recipes: readonly Recipe[], now = new Date()): Promise<FeedInfo> {
   const [feed, lastRun] = await Promise.all([latestFeed(db), getJobRun(db, VIRAL_JOB)]);
   const known = new Set(recipes.map((r) => r.id));
@@ -112,9 +149,9 @@ export async function currentFeed(db: Db, recipes: readonly Recipe[], now = new 
     };
   }
   return {
-    kind: "beispiele",
+    kind: "ideen",
     day: null,
-    recipeIds: recipes.filter((r) => r.viral && !r.imported).map((r) => r.id),
+    recipeIds: weeklyIdeas(recipes, now),
     reasons: {},
     lastRun,
   };

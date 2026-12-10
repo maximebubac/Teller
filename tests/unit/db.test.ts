@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { openDb, type Db } from "@/lib/db/client";
 import { deleteImportedRecipe, findImportedBySourceUrl, getRecipe, listRecipes, saveRecipe } from "@/lib/db/recipes-repo";
-import { seedIfEmpty } from "@/lib/db/seed";
+import { writeJobRun } from "@/lib/db/feed-repo";
+import { BUILTIN_JOB, syncBuiltinRecipes } from "@/lib/db/seed";
 import { PRODUCT_BY_ID } from "@/lib/mock/products";
 import { RECIPES } from "@/lib/mock/recipes";
 import { buildRecipe } from "@/lib/recipes/build";
@@ -20,15 +21,32 @@ beforeAll(async () => {
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
 describe("Datenbank", () => {
-  it("legt beim ersten Start die Beispielrezepte an – und nur einmal", async () => {
+  it("legt beim ersten Start die Teller-Sammlung an – und nur einmal", async () => {
     expect((await listRecipes(db)).length).toBe(RECIPES.length);
-    expect(await seedIfEmpty(db)).toBe(false);
+    expect(await syncBuiltinRecipes(db)).toBe(false);
   });
 
-  it("liest Beispielrezepte unverändert zurück", async () => {
-    const original = RECIPES.find((r) => r.id === "teriyaki-bowl")!;
-    const loaded = await getRecipe(db, "teriyaki-bowl");
-    expect(loaded).toEqual({ ...original, status: "vollstaendig" });
+  it("liest mitgelieferte Rezepte unverändert zurück", async () => {
+    for (const id of ["teriyaki-bowl", "klassische-lasagne"]) {
+      const original = RECIPES.find((r) => r.id === id)!;
+      expect(await getRecipe(db, id)).toEqual({ ...original, status: "vollstaendig" });
+    }
+  });
+
+  it("zieht eine neue Fassung der Sammlung nach, ohne importierte Rezepte anzufassen", async () => {
+    const lasagne = RECIPES.find((r) => r.id === "klassische-lasagne")!;
+    // Alter Stand: veraltetes Beispiel, geändertes Rezept, ein eigener Import
+    await saveRecipe(db, { ...lasagne, id: "altes-beispiel", title: "Gibt es nicht mehr" });
+    await saveRecipe(db, { ...lasagne, title: "Alte Lasagne" });
+    const web = { kind: "web" as const, name: "Blog", url: "https://blog.example.com/x" };
+    await saveRecipe(db, { ...lasagne, id: "mein-import", imported: true, source: web });
+    await writeJobRun(db, { job: BUILTIN_JOB, ranOn: "2026-01-01", ok: true, count: 0, message: "alt" });
+
+    expect(await syncBuiltinRecipes(db)).toBe(true);
+    expect(await getRecipe(db, "altes-beispiel")).toBeNull();
+    expect((await getRecipe(db, "klassische-lasagne"))?.title).toBe(lasagne.title);
+    expect(await getRecipe(db, "mein-import")).not.toBeNull();
+    expect(await deleteImportedRecipe(db, "mein-import")).toBe(true);
   });
 
   it("speichert ein importiertes Rezept samt Zutaten und findet es über den Link", async () => {

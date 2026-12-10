@@ -5,13 +5,13 @@ import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import * as schema from "./schema";
 import { syncSeedPrices } from "./prices-repo";
-import { seedIfEmpty } from "./seed";
+import { syncBuiltinRecipes } from "./seed";
 
 export type Db = LibSQLDatabase<typeof schema>;
 
 const MIGRATIONS = join(process.cwd(), "lib/db/migrations");
 
-/** Öffnet eine Datenbank, spielt Migrationen ein und legt Beispielrezepte an, falls leer. */
+/** Öffnet eine Datenbank, spielt Migrationen ein und hält die mitgelieferten Rezepte aktuell. */
 export async function openDb(url: string): Promise<Db> {
   if (url.startsWith("file:") && !url.includes(":memory:")) {
     const path = url.slice("file:".length);
@@ -21,7 +21,7 @@ export async function openDb(url: string): Promise<Db> {
   await client.execute("PRAGMA foreign_keys = ON");
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS });
-  await seedIfEmpty(db);
+  await syncBuiltinRecipes(db);
   await syncSeedPrices(db);
   return db;
 }

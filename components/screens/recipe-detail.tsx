@@ -128,7 +128,9 @@ export function RecipeDetail({
         ? `${isNew ? "Neu · " : ""}KI-Vorschlag`
         : isNew
           ? "Neu importiert"
-          : "Rezept";
+          : recipe.source.kind === "teller"
+            ? "Teller-Rezept"
+            : "Rezept";
 
   return (
     <main className="pb-[calc(env(safe-area-inset-bottom)+112px)]">
@@ -234,6 +236,8 @@ export function RecipeDetail({
               Menschenverstand prüfen. Über „Bearbeiten“ kannst du alles anpassen.
             </p>
           </div>
+        ) : recipe.source.kind === "teller" || !recipe.source.url ? (
+          <p className="mt-2 text-[14px] text-ink-3">Aus der Teller-Sammlung · eigenes Rezept, keine fremde Quelle</p>
         ) : (
         <p className="mt-2 text-[14px] text-ink-3">
           {social

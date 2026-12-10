@@ -1,10 +1,10 @@
 import type { Diet, Ingredient } from "@/lib/core/types";
 
 const MEAT_FISH =
-  /(fleisch|hähnchen|hühnchen|hühner|truthahn|rinder|kalb|schwein|speck|schinken|salami|würstchen|chorizo|bacon|pancetta|guanciale|chicken|beef|pork|gelatine|sardelle|anchovi|thunfisch|lachs|forelle|kabeljau|fisch|garnele|shrimp|krabbe|muschel|tintenfisch|calamari|meeresfrüchte)|(?:^|[\s-])(hack|ente|rind|lamm|huhn|pute|wurst|gans)/i;
+  /(fleisch|hähnchen|hühnchen|hühner|truthahn|rinder|kalb|schwein|speck|schinken|salami|würstchen|chorizo|bacon|pancetta|guanciale|chicken|beef|pork|gelatine|sardelle|anchovi|thunfisch|lachs|forelle|kabeljau|fisch|garnele|shrimp|krabbe|muschel|tintenfisch|calamari|meeresfrüchte|steak|würst|schnitzel|gulasch|kotelett|frikadell|gyros|kassler)|(?:^|[\s-])(hack|ente|rind|lamm|huhn|pute|wurst|gans)/i;
 const ANIMAL =
-  /(milch|butter|sahne|käse|quark|joghurt|yoghurt|feta|parmesan|grana padano|pecorino|mozzarella|cheddar|\bei\b|\beier\b|eigelb|eiweiß|honig|schmand|crème|creme fraîche|mascarpone|ricotta|ghee|mayonnaise|egg)/i;
-const PLANT_EXCEPTIONS = /(kokos|hafer|soja|mandel|reis|pflanz|vegan|erdnuss|cashew)/i;
+  /(milch|butter|sahne|käse|quark|joghurt|yoghurt|feta|parmesan|grana padano|pecorino|mozzarella|cheddar|\bei\b|\beier\b|eigelb|eiweiß|honig|schmand|crème|creme fraîche|mascarpone|ricotta|burrata|halloumi|pesto|tortelloni|ghee|mayonnaise|egg)/i;
+const PLANT_EXCEPTIONS = /(kokos|hafer|soja|mandel|reis|pflanz|vegan|erdnuss|cashew|tofu|seitan|sellerie|blumenkohl|kohlrabi|aubergine)/i;
 
 /**
  * Leitet die Ernährungsform aus den Zutatennamen ab (Heuristik).

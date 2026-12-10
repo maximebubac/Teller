@@ -6,7 +6,8 @@ import { afterAll, describe, expect, it, vi } from "vitest";
 import { AiError } from "@/lib/ai/client";
 import { openDb, type Db } from "@/lib/db/client";
 import { listRecipes, saveRecipe } from "@/lib/db/recipes-repo";
-import { currentFeed, refreshViralFeed, type ViralFeedDeps } from "@/lib/feed/service";
+import { currentFeed, refreshViralFeed, WEEKLY_IDEAS, weeklyIdeas, type ViralFeedDeps } from "@/lib/feed/service";
+import { RECIPES } from "@/lib/mock/recipes";
 import { createViralSearch, parseCandidates, type ViralCandidate } from "@/lib/feed/viral-search";
 import type { Recipe } from "@/lib/core/types";
 
@@ -148,14 +149,22 @@ describe("Viral-Feed-Dienst", () => {
     expect(feed.lastRun).toMatchObject({ ok: false, ranOn: "2026-12-11" });
   });
 
-  it("ohne KI oder mit veraltetem Feed: Beispiele", async () => {
+  it("ohne KI oder mit veraltetem Feed: Ideen der Woche", async () => {
     const db = await freshDb();
     expect(await refreshViralFeed(db, deps(db, { search: null }), { now: NOW })).toMatchObject({ ok: false, skipped: true });
     await refreshViralFeed(db, deps(db), { now: NOW });
     const later = new Date(2026, 11, 20);
     const feed = await currentFeed(db, await listRecipes(db), later);
-    expect(feed.kind).toBe("beispiele");
-    expect(feed.recipeIds.length).toBeGreaterThan(0); // mitgelieferte Beispielrezepte
-    expect(feed.recipeIds).not.toContain("feta-pasta");
+    expect(feed.kind).toBe("ideen");
+    expect(feed.recipeIds).toHaveLength(WEEKLY_IDEAS);
+    expect(feed.recipeIds).not.toContain("feta-pasta"); // importiertes Rezept, nicht aus der Sammlung
+  });
+
+  it("Ideen der Woche wechseln wöchentlich und sind innerhalb einer Woche stabil", () => {
+    const monday = weeklyIdeas(RECIPES, new Date(2026, 11, 7));
+    expect(weeklyIdeas(RECIPES, new Date(2026, 11, 13))).toEqual(monday);
+    expect(weeklyIdeas(RECIPES, new Date(2026, 11, 14))).not.toEqual(monday);
+    const kinds = new Set(monday.map((id) => RECIPES.find((r) => r.id === id)!.kind));
+    expect(kinds.size).toBe(WEEKLY_IDEAS); // verschiedene Gerichtsarten
   });
 });

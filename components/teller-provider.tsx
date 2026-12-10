@@ -6,7 +6,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useReducer,
 import { createInitialState, parseStoredState, reducer, type Action, type AppState } from "@/lib/app/state";
 import type { Product, Recipe } from "@/lib/core/types";
 import type { AppData } from "@/lib/data/app-data";
-import { DEFAULT_PLAN } from "@/lib/mock/recipes";
+import { DEFAULT_PLAN } from "@/lib/mock/default-plan";
 import { relateOffersToPlan, type OfferOverview } from "@/lib/offers/plan-relation";
 import type { SourceStatus } from "@/lib/offers/service";
 import { evaluatePlan, priceRecipe, type PlanEvaluation, type RecipePricing } from "@/lib/planner/evaluate";

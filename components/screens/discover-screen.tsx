@@ -22,7 +22,7 @@ import { PageHeader } from "../ui/page-header";
 type SourceFilter = "alle" | RecipeSourceKind;
 type SortKey = "preis" | "angebote" | "beliebtheit";
 
-const SOURCE_LABEL: Record<RecipeSourceKind, string> = { tiktok: "TikTok", instagram: "Instagram", web: "Web", ki: "KI" };
+const SOURCE_LABEL: Record<RecipeSourceKind, string> = { tiktok: "TikTok", instagram: "Instagram", web: "Web", ki: "KI", teller: "Teller" };
 const SORT_LABEL: Record<SortKey, string> = { preis: "Preis", angebote: "Angeboten", beliebtheit: "Beliebtheit" };
 const SORT_NEXT: Record<SortKey, SortKey> = { preis: "angebote", angebote: "beliebtheit", beliebtheit: "preis" };
 
@@ -49,6 +49,8 @@ export function DiscoverScreen() {
       return a.pricing.missingCount - b.pricing.missingCount || a.pricing.perPortionCents - b.pricing.perPortionCents;
     });
 
+  const fromSearch = feedInfo.kind === "ki-websuche";
+
   return (
     <main className="px-5 pb-tabbar">
       <PageHeader label={`Preise für: ${mode === "alle" ? "Günstigste Kombi" : `Nur ${STORE_LABEL[mode]}`}`} title="Entdecken" />
@@ -56,22 +58,24 @@ export function DiscoverScreen() {
       <MyRecipes />
       <AiIdeas />
 
-      <ChipGroup
-        className="mt-8"
-        label="Quelle"
-        layoutId="discover-source"
-        value={source}
-        onChange={setSource}
-        options={[
-          { value: "alle", label: "Alle" },
-          { value: "tiktok", label: "TikTok" },
-          { value: "instagram", label: "Instagram" },
-          { value: "web", label: "Web" },
-        ]}
-      />
+      {fromSearch && (
+        <ChipGroup
+          className="mt-8"
+          label="Quelle"
+          layoutId="discover-source"
+          value={source}
+          onChange={setSource}
+          options={[
+            { value: "alle", label: "Alle" },
+            { value: "tiktok", label: "TikTok" },
+            { value: "instagram", label: "Instagram" },
+            { value: "web", label: "Web" },
+          ]}
+        />
+      )}
 
       <div className="mt-8 mb-3.5 flex items-center justify-between">
-        <h2 className="text-section">Gerade viral</h2>
+        <h2 className="text-section">{fromSearch ? "Gerade viral" : "Ideen der Woche"}</h2>
         <button
           type="button"
           onClick={() => setSort(SORT_NEXT[sort])}
@@ -107,7 +111,7 @@ export function DiscoverScreen() {
       <p className="mt-1 px-1 text-[13px] text-ink-3">
         {feedInfo.kind === "ki-websuche" && feedInfo.day
           ? `Per KI-Websuche gefunden (${formatDay(feedInfo.day)}) – Inhalte stammen aus den verlinkten Originalen.`
-          : "Beispieldaten. Mit Claude-Schlüssel sucht Teller täglich nach Rezepten, die gerade viral sind."}
+          : "Jede Woche neu aus der Teller-Sammlung. Mit Claude-Schlüssel sucht Teller zusätzlich täglich nach Rezepten, die gerade viral sind."}
       </p>
       <DayPickerSheet
         recipeId={adding?.id ?? null}

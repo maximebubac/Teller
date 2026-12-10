@@ -1,9 +1,17 @@
 import type { Ingredient, Recipe } from "@/lib/core/types";
+import { CATALOG_BY_ID } from "@/lib/prices/catalog";
+import { inferDiet } from "@/lib/recipes/classify";
+import { parseIngredient } from "@/lib/recipes/ingredient-parser";
+import { normalizeIngredient } from "@/lib/recipes/normalize";
+import { TELLER_RECIPES, type RecipeDef } from "./teller-recipes";
 
 /**
- * Beispielrezepte: füllen die Datenbank beim ersten Start (Seed) und dienen als Feed-Beispiele ohne KI.
- * Quellen sind bewusst Platzhalter (example.com), damit keine echten Seiten oder Creator vorgetäuscht werden.
+ * Teller-Sammlung: mitgelieferte Rezepte, von Teller selbst geschrieben (keine Kopien fremder Seiten).
+ * Sie füllen die Bibliothek beim Start und werden bei neuen Versionen nachgezogen (lib/db/seed.ts).
+ * Bewusst ohne Links: Es gibt keine Originalquelle, auf die verwiesen werden könnte.
  */
+
+export const TELLER_SOURCE: Recipe["source"] = { kind: "teller", name: "Teller-Rezept", url: "" };
 
 /** Einkaufbare Zutat. `baseQty` ist die Menge in der Basiseinheit des Produkts. */
 function buy(
@@ -21,11 +29,8 @@ function pantry(amount: number | null, unit: string, name: string): Ingredient {
   return { amount, unit, name, baseQty: 0, pantry: true };
 }
 
-function web(slug: string, name = "Beispiel-Rezeptseite") {
-  return { kind: "web" as const, name, url: `https://example.com/rezepte/${slug}` };
-}
 
-export const RECIPES: Recipe[] = [
+const BASE_RECIPES: Recipe[] = [
   {
     id: "ofengemuese-feta",
     title: "Ofengemüse mit Feta",
@@ -34,7 +39,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "ofen",
-    source: web("ofengemuese-feta"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(250, "g", "Paprika", "paprika", 250),
       buy(1, "", "Zucchini", "zucchini", 1),
@@ -60,7 +65,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "curry",
-    source: web("linsen-dal"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(200, "g", "Rote Linsen", "linsen", 200),
       buy(150, "g", "Basmatireis", "basmati", 150),
@@ -88,7 +93,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: [],
     kind: "bowl",
-    source: web("teriyaki-bowl"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(400, "g", "Hähnchenbrust", "haehnchen", 400),
       buy(150, "g", "Basmatireis", "basmati", 150),
@@ -113,7 +118,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "pasta",
-    source: web("pasta-al-limone"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(250, "g", "Spaghetti", "spaghetti", 250),
       buy(1, "", "Bio-Zitrone", "zitronen", 1),
@@ -137,7 +142,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: [],
     kind: "fisch",
-    source: web("lachs-kartoffelstampf"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(2, "", "Lachsfilets (TK)", "lachs", 250),
       buy(600, "g", "Kartoffeln", "kartoffeln", 600),
@@ -162,7 +167,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "eintopf",
-    source: web("chili-sin-carne"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(2, "Dosen", "Kidneybohnen", "kidney", 800),
       buy(1, "Dose", "Mais", "mais", 285),
@@ -189,7 +194,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "risotto",
-    source: web("kuerbisrisotto"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(0.5, "", "Hokkaido-Kürbis", "kuerbis", 0.5),
       buy(200, "g", "Risottoreis", "risotto", 200),
@@ -215,7 +220,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "eier",
-    source: web("shakshuka"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(4, "", "Eier", "eier", 4),
       buy(1, "Dose", "Gehackte Tomaten", "tomaten-dose", 400),
@@ -241,7 +246,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "curry",
-    source: web("suesskartoffel-curry"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(500, "g", "Süßkartoffeln", "suesskartoffel", 500),
       buy(1, "Dose", "Kichererbsen", "kichererbsen", 400),
@@ -265,7 +270,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: [],
     kind: "wrap",
-    source: web("haehnchen-fajitas"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(300, "g", "Hähnchenbrust", "haehnchen", 300),
       buy(250, "g", "Paprika", "paprika", 250),
@@ -289,7 +294,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "ofen",
-    source: web("ofenkartoffeln-kraeuterquark"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(800, "g", "Kartoffeln", "kartoffeln", 800),
       buy(250, "g", "Speisequark", "quark", 250),
@@ -312,7 +317,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "suppe",
-    source: web("tomatensuppe-grilled-cheese"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(1000, "g", "Passata", "passata", 1000),
       buy(1, "", "Zwiebel", "zwiebel", 150),
@@ -335,7 +340,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "pasta",
-    source: web("spaghetti-aglio-olio"),
+    source: TELLER_SOURCE,
     ingredients: [
       buy(250, "g", "Spaghetti", "spaghetti", 250),
       buy(4, "Zehen", "Knoblauch", "knoblauch", 0.4),
@@ -350,7 +355,6 @@ export const RECIPES: Recipe[] = [
     ],
   },
 
-  // Gerade viral
   {
     id: "feta-pasta",
     title: "Feta-Pasta aus dem Ofen",
@@ -359,15 +363,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch"],
     kind: "pasta",
-    viral: true,
-    tint: "#3A2B23",
-    source: {
-      kind: "tiktok",
-      name: "TikTok",
-      creator: "@beispiel.kocht",
-      url: "https://www.tiktok.com/@beispiel.kocht",
-      views: 2_400_000,
-    },
+    source: TELLER_SOURCE,
     ingredients: [
       buy(250, "g", "Penne", "penne", 250),
       buy(400, "g", "Cherrytomaten", "tomaten", 400),
@@ -390,15 +386,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: [],
     kind: "wrap",
-    viral: true,
-    tint: "#2A2B36",
-    source: {
-      kind: "instagram",
-      name: "Instagram",
-      creator: "@beispiel.foodlab",
-      url: "https://www.instagram.com/beispiel.foodlab/",
-      views: 890_000,
-    },
+    source: TELLER_SOURCE,
     ingredients: [
       buy(400, "g", "Rinderhack", "hack", 400),
       buy(8, "", "Weizentortillas", "tortillas", 8),
@@ -422,15 +410,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "ofen",
-    viral: true,
-    tint: "#22302A",
-    source: {
-      kind: "tiktok",
-      name: "TikTok",
-      creator: "@beispiel.ofenliebe",
-      url: "https://www.tiktok.com/@beispiel.ofenliebe",
-      views: 1_100_000,
-    },
+    source: TELLER_SOURCE,
     ingredients: [
       buy(500, "g", "Gnocchi", "gnocchi", 500),
       buy(250, "g", "Paprika", "paprika", 250),
@@ -452,9 +432,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "curry",
-    viral: true,
-    tint: "#33301F",
-    source: { ...web("cremiges-kokos-curry"), badge: "Top bewertet" },
+    source: TELLER_SOURCE,
     ingredients: [
       buy(400, "ml", "Kokosmilch", "kokosmilch", 400),
       buy(2, "EL", "Rote Currypaste", "currypaste", 40),
@@ -477,15 +455,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: [],
     kind: "pasta",
-    viral: true,
-    tint: "#352527",
-    source: {
-      kind: "instagram",
-      name: "Instagram",
-      creator: "@beispiel.foodlab",
-      url: "https://www.instagram.com/beispiel.foodlab/",
-      views: 1_600_000,
-    },
+    source: TELLER_SOURCE,
     ingredients: [
       buy(400, "g", "Hähnchenbrust", "haehnchen", 400),
       buy(200, "ml", "Sahne", "sahne", 200),
@@ -508,15 +478,7 @@ export const RECIPES: Recipe[] = [
     servings: 2,
     diet: ["vegetarisch", "vegan"],
     kind: "asiatisch",
-    viral: true,
-    tint: "#2B2F33",
-    source: {
-      kind: "tiktok",
-      name: "TikTok",
-      creator: "@beispiel.kocht",
-      url: "https://www.tiktok.com/@beispiel.kocht",
-      views: 3_200_000,
-    },
+    source: TELLER_SOURCE,
     ingredients: [
       buy(12, "Blatt", "Reispapier", "reispapier", 100),
       buy(2, "", "Karotten", "karotten", 160),
@@ -532,15 +494,31 @@ export const RECIPES: Recipe[] = [
   },
 ];
 
+/** Kompakt notiertes Rezept → planbares Rezept (gleicher Parser wie beim Import). */
+export function recipeFromDef(def: RecipeDef): Recipe {
+  const ingredients = def.ingredients.map((line) => {
+    const ingredient = normalizeIngredient(parseIngredient(line), CATALOG_BY_ID);
+    // Selbst geschrieben: Originalzeile und Zuordnungs-Sicherheit braucht es hier nicht
+    delete ingredient.raw;
+    delete ingredient.matchConfidence;
+    return ingredient;
+  });
+  return {
+    id: def.id,
+    title: def.title,
+    shortTitle: def.shortTitle,
+    minutes: def.minutes,
+    servings: 2,
+    diet: inferDiet(ingredients),
+    kind: def.kind,
+    source: TELLER_SOURCE,
+    ingredients,
+    steps: def.steps,
+  };
+}
+
+export const RECIPES: Recipe[] = [...BASE_RECIPES, ...TELLER_RECIPES.map(recipeFromDef)];
+
 export const RECIPE_BY_ID: ReadonlyMap<string, Recipe> = new Map(RECIPES.map((r) => [r.id, r]));
 
-/** Standardplan Mo–So. */
-export const DEFAULT_PLAN: string[] = [
-  "ofengemuese-feta",
-  "linsen-dal",
-  "teriyaki-bowl",
-  "pasta-limone",
-  "lachs-stampf",
-  "chili-sin-carne",
-  "kuerbisrisotto",
-];
+export { DEFAULT_PLAN } from "./default-plan";

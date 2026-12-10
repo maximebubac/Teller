@@ -92,10 +92,10 @@ export interface Ingredient {
 
 export type Diet = "vegetarisch" | "vegan";
 export type RecipeStatus = "vollstaendig" | "unvollstaendig";
-/** Woher ein Rezept stammt. „ki“ = von der KI vorgeschlagen (ohne Quelle, `source.url` leer). */
-export type RecipeSourceKind = "web" | "tiktok" | "instagram" | "ki";
+/** Woher ein Rezept stammt. „ki“ = von der KI vorgeschlagen, „teller“ = mitgelieferte Teller-Sammlung (beide ohne Link, `source.url` leer). */
+export type RecipeSourceKind = "web" | "tiktok" | "instagram" | "ki" | "teller";
 /** Quellen, die per Link importiert werden können */
-export type LinkSourceKind = Exclude<RecipeSourceKind, "ki">;
+export type LinkSourceKind = Exclude<RecipeSourceKind, "ki" | "teller">;
 
 export interface Recipe {
   id: string;
