@@ -1,4 +1,4 @@
-import { index, integer, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, integer, primaryKey, real, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 /**
  * Drizzle-Schema (SQLite). Bewusst portabel gehalten: keine SQLite-Sonderfunktionen,
@@ -68,3 +68,70 @@ export const recipeSteps = sqliteTable(
   },
   (t) => [index("recipe_steps_recipe_idx").on(t.recipeId)],
 );
+
+/** Preisbasis: Normalpreis je Produkt, Laden und Quelle (Startwert, Altpreis aus Angebot, Korrektur) */
+export const prices = sqliteTable(
+  "prices",
+  {
+    productId: text("product_id").notNull(),
+    store: text("store").notNull(),
+    source: text("source", { enum: ["startwert", "angebot", "korrektur"] }).notNull(),
+    cents: integer("cents").notNull(),
+    label: text("label").notNull(),
+    /** YYYY-MM-DD */
+    observedAt: text("observed_at").notNull(),
+    estimated: integer("estimated", { mode: "boolean" }).notNull().default(false),
+  },
+  (t) => [primaryKey({ columns: [t.productId, t.store, t.source] })],
+);
+
+/** Zwischengespeicherte Angebote je PLZ und Quelle (abgelaufene werden gelöscht) */
+export const offers = sqliteTable(
+  "offers",
+  {
+    id: text("id").notNull(),
+    plz: text("plz").notNull(),
+    provider: text("provider").notNull(),
+    store: text("store").notNull(),
+    name: text("name").notNull(),
+    brand: text("brand"),
+    priceCents: integer("price_cents").notNull(),
+    oldPriceCents: integer("old_price_cents"),
+    quantity: real("quantity").notNull(),
+    unit: text("unit").notNull(),
+    unitPriceCents: integer("unit_price_cents"),
+    validFrom: text("valid_from").notNull(),
+    validTo: text("valid_to").notNull(),
+    category: text("category").notNull(),
+    imageUrl: text("image_url"),
+    source: text("source").notNull(),
+    sourceUrl: text("source_url"),
+    productId: text("product_id"),
+    confidence: real("confidence").notNull().default(0),
+    matchStatus: text("match_status", { enum: ["auto", "vorschlag", "bestaetigt", "abgelehnt", "keins"] }).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.id, t.plz] }), index("offers_plz_valid_idx").on(t.plz, t.validTo)],
+);
+
+/** Protokoll der Abrufe: höchstens einer pro Tag, PLZ und Quelle */
+export const offerFetches = sqliteTable(
+  "offer_fetches",
+  {
+    plz: text("plz").notNull(),
+    provider: text("provider").notNull(),
+    /** YYYY-MM-DD des letzten Versuchs */
+    fetchedOn: text("fetched_on").notNull(),
+    ok: integer("ok", { mode: "boolean" }).notNull(),
+    count: integer("count").notNull().default(0),
+    rejected: integer("rejected").notNull().default(0),
+    message: text("message"),
+  },
+  (t) => [primaryKey({ columns: [t.plz, t.provider] })],
+);
+
+/** Nutzerentscheidungen zum Matching: Produkt bestätigt oder (product_id = null) abgelehnt */
+export const matchOverrides = sqliteTable("match_overrides", {
+  key: text("key").primaryKey(),
+  productId: text("product_id"),
+  decidedAt: integer("decided_at", { mode: "timestamp_ms" }).notNull(),
+});

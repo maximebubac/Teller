@@ -4,6 +4,7 @@ import { createClient } from "@libsql/client";
 import { drizzle, type LibSQLDatabase } from "drizzle-orm/libsql";
 import { migrate } from "drizzle-orm/libsql/migrator";
 import * as schema from "./schema";
+import { syncSeedPrices } from "./prices-repo";
 import { seedIfEmpty } from "./seed";
 
 export type Db = LibSQLDatabase<typeof schema>;
@@ -21,6 +22,7 @@ export async function openDb(url: string): Promise<Db> {
   const db = drizzle(client, { schema });
   await migrate(db, { migrationsFolder: MIGRATIONS });
   await seedIfEmpty(db);
+  await syncSeedPrices(db);
   return db;
 }
 
