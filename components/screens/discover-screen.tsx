@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ChevronRight, Link2, Loader2, Plus, Soup } from "lucide-react";
+import { ChevronRight, Link2, Loader2, Plus } from "lucide-react";
 import { formatEuro, formatViews } from "@/lib/core/format";
 import { DAY_LONG } from "@/lib/core/dates";
 import { STORE_LABEL, type ShoppingMode } from "@/lib/core/stores";
@@ -13,8 +13,7 @@ import { isApproximate, storesText, type RecipePricing } from "@/lib/planner/eva
 import { detectRecipeSource } from "@/lib/recipes/detect-source";
 import { AiIdeas } from "../ai-ideas";
 import { DayPickerSheet } from "../day-picker-sheet";
-import { VideoThumb } from "../recipe-visual";
-import { RemoteImage } from "../remote-image";
+import { RecipeImage, VideoThumb } from "../recipe-visual";
 import { useTeller } from "../teller-provider";
 import { ChipGroup } from "../ui/chip-group";
 import { PageHeader } from "../ui/page-header";
@@ -287,16 +286,7 @@ function MyRecipes() {
           return (
             <li key={recipe.id}>
               <Link href={`/rezepte/${recipe.id}`} className="flex min-h-[72px] items-center gap-3.5 px-4 py-2.5 transition-colors hover:bg-line/50">
-                <RemoteImage
-                  src={recipe.imageUrl}
-                  alt=""
-                  className="size-12 shrink-0 rounded-[12px] object-cover"
-                  fallback={
-                    <span className="flex size-12 shrink-0 items-center justify-center rounded-[12px] bg-line text-ink-3">
-                      <Soup size={20} strokeWidth={1.8} aria-hidden="true" />
-                    </span>
-                  }
-                />
+                <RecipeImage recipe={recipe} className="size-12 shrink-0 rounded-[12px]" />
                 <span className="min-w-0 flex-1">
                   <span className="line-clamp-2 text-[16px] leading-snug font-medium">{recipe.title}</span>
                   <span className="mt-0.5 flex gap-1.5 text-[13px] text-ink-2">
@@ -346,7 +336,11 @@ function ViralCard({
     <article className="flex h-full flex-col overflow-hidden rounded-card bg-card">
       <Link href={`/rezepte/${recipe.id}`} className="block flex-1 transition-transform duration-200 active:scale-[0.98]">
         <div className="relative">
-          <VideoThumb tint={recipe.tint} imageUrl={recipe.imageUrl} className="h-[104px]" />
+          {recipe.source.kind === "tiktok" || recipe.source.kind === "instagram" ? (
+            <VideoThumb recipe={recipe} className="h-[104px]" />
+          ) : (
+            <RecipeImage recipe={recipe} className="h-[104px] w-full" />
+          )}
           <span className="absolute top-2.5 left-2.5 rounded-md bg-canvas/75 px-2 py-1 text-[12px] font-semibold">
             {SOURCE_LABEL[recipe.source.kind]}
           </span>

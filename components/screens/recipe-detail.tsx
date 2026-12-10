@@ -13,7 +13,8 @@ import { unitLabel } from "@/lib/recipes/units";
 import { rankSwapCandidates } from "@/lib/planner/optimizer";
 import { DayPickerSheet } from "../day-picker-sheet";
 import { RecipeEditor } from "../recipe-editor";
-import { BowlIllustration, VideoThumb } from "../recipe-visual";
+import { RecipeArt } from "../recipe-art";
+import { VideoThumb } from "../recipe-visual";
 import { RemoteImage } from "../remote-image";
 import { useTeller } from "../teller-provider";
 import { AnimatedEuro } from "../ui/animated-euro";
@@ -136,17 +137,13 @@ export function RecipeDetail({
     <main className="pb-[calc(env(safe-area-inset-bottom)+112px)]">
       <div className="relative h-[232px] overflow-hidden bg-card">
         {social ? (
-          <VideoThumb tint={recipe.tint} imageUrl={recipe.imageUrl} className="h-full" />
+          <VideoThumb recipe={recipe} className="h-full" />
         ) : (
           <RemoteImage
             src={recipe.imageUrl}
             alt=""
             className="h-full w-full object-cover"
-            fallback={
-              <div className="flex h-full items-center justify-center pt-6">
-                <BowlIllustration className="w-36 text-raised" />
-              </div>
-            }
+            fallback={<RecipeArt recipe={recipe} className="h-full w-full" />}
           />
         )}
         {recipe.imageUrl && !social && (
