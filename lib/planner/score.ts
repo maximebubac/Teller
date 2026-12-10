@@ -23,6 +23,8 @@ export interface PlanContext {
   keep?: readonly string[];
   /** Vorrat zu Hause (Basiseinheit je Produkt) */
   stock?: Stock;
+  /** Mit „Schmeckt uns“ bewertete Rezepte */
+  liked?: ReadonlySet<string>;
 }
 
 export type BudgetUse = "ausschoepfen" | "sparen";
@@ -36,6 +38,8 @@ export interface ScoreBreakdown {
   shared: number;
   /** Produkte, die aus dem Vorrat kommen */
   stockUsed: number;
+  /** Lieblingsrezepte im Plan */
+  liked: number;
   wasteCents: number;
   extraStores: number;
   adjacentSameKind: number;
@@ -94,6 +98,7 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
     offers,
     shared,
     stockUsed: evaluation.fromStock.length,
+    liked: ctx.liked ? plan.filter((r) => ctx.liked!.has(r.id)).length : 0,
     wasteCents: Math.round(wasteCents),
     extraStores: Math.max(0, evaluation.stores.length - 1),
     adjacentSameKind,
@@ -119,7 +124,8 @@ export function scorePlan(plan: readonly Recipe[], ctx: PlanContext): PlanScore 
     breakdown.overBudgetCents * w.overBudgetFactor -
     offers * w.offerBonusCents -
     shared * w.sharedIngredientBonusCents -
-    breakdown.stockUsed * w.stockUseBonusCents +
+    breakdown.stockUsed * w.stockUseBonusCents -
+    breakdown.liked * w.likedBonusCents +
     breakdown.wasteCents * w.wasteFactor +
     breakdown.extraStores * config.extraStorePenaltyCents +
     adjacentSameKind * w.adjacentKindPenaltyCents +

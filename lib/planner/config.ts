@@ -42,6 +42,8 @@ export const plannerConfig = {
     offerBonusCents: 40,
     /** Bonus je Produkt, das in mindestens zwei Rezepten verwendet wird */
     sharedIngredientBonusCents: 30,
+    /** Bonus je Rezept, das ihr mit „Schmeckt uns“ bewertet habt */
+    likedBonusCents: 150,
     /** Bonus je Produkt, das (ganz oder teilweise) aus dem Vorrat kommt – Reste werden aufgebraucht */
     stockUseBonusCents: 150,
     /** Anteil des Werts angebrochener Packungen, der als Verschwendung zählt */

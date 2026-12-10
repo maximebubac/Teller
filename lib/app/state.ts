@@ -40,7 +40,11 @@ export interface AppState {
   history: string[][];
   /** Vorrat zu Hause: Menge je Produkt in g, ml oder Stück */
   stock: StockMap;
+  /** Bewertungen: 1 = „Schmeckt uns“, -1 = „Nicht nochmal“ */
+  ratings: Record<string, Rating>;
 }
+
+export type Rating = 1 | -1;
 
 /** So viele vergangene Wochen meidet der automatische Wochenplan. */
 export const HISTORY_WEEKS = 2;
@@ -70,6 +74,7 @@ export function createInitialState(plan: string[]): AppState {
     planWeek: null,
     history: [],
     stock: {},
+    ratings: {},
   };
 }
 
@@ -88,6 +93,8 @@ export type Action =
   | { type: "finishWelcome" }
   /** Neue Woche: neuer Plan, optional der fortgeschriebene Vorrat (Verbrauch und Reste der Vorwoche) */
   | { type: "newWeek"; week: string; plan: string[]; stock?: StockMap }
+  /** Rezept bewerten (null = Bewertung entfernen) */
+  | { type: "rateRecipe"; recipeId: string; rating: Rating | null }
   /** Vorrat eines Produkts setzen (null = entfernen) */
   | { type: "setStock"; productId: string; qty: number | null }
   /** Plan der laufenden Woche mit den aktuellen Einstellungen neu berechnen lassen (z. B. nach Budget-Änderung) */
@@ -196,6 +203,13 @@ export function reducer(state: AppState, action: Action): AppState {
         stock: action.stock ? cleanStock(action.stock) : state.stock,
       };
     }
+    case "rateRecipe": {
+      const ratings = { ...state.ratings };
+      if (action.rating === null) delete ratings[action.recipeId];
+      else if (action.recipeId.length <= 200 && Object.keys(ratings).length < 1000) ratings[action.recipeId] = action.rating;
+      else return state;
+      return { ...state, ratings };
+    }
     case "setStock": {
       const stock = { ...state.stock };
       if (action.qty === null || action.qty <= 0) delete stock[action.productId];
@@ -241,6 +255,10 @@ const StoredStateSchema = z.object({
     .catch(null),
   history: z.array(z.array(z.string()).max(7)).max(HISTORY_WEEKS).catch([]),
   stock: z.record(z.string(), z.number()).catch({}).transform(cleanStock),
+  ratings: z
+    .record(z.string().max(200), z.unknown())
+    .catch({})
+    .transform((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v === 1 || v === -1)) as Record<string, Rating>),
 });
 
 /**

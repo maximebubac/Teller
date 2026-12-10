@@ -112,9 +112,17 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
     () => state.plan.slice(0, settings.meals).map(resolve),
     [state.plan, settings.meals, resolve],
   );
+  const disliked = useMemo(
+    () => new Set(Object.entries(state.ratings).flatMap(([id, r]) => (r === -1 ? [id] : []))),
+    [state.ratings],
+  );
+  const liked = useMemo(
+    () => new Set(Object.entries(state.ratings).flatMap(([id, r]) => (r === 1 ? [id] : []))),
+    [state.ratings],
+  );
   const preferences = useMemo<Preferences>(
-    () => ({ diet: settings.diet, exclusions: settings.exclusions }),
-    [settings.diet, settings.exclusions],
+    () => ({ diet: settings.diet, exclusions: settings.exclusions, disliked }),
+    [settings.diet, settings.exclusions, disliked],
   );
 
   const stock = useMemo(() => new Map(Object.entries(state.stock)), [state.stock]);
@@ -144,8 +152,9 @@ export function TellerProvider({ children, data }: { children: React.ReactNode; 
       budgetCents: settings.budgetCents,
       budgetUse: settings.budgetUse,
       stock,
+      liked,
     }),
-    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse, stock],
+    [settings.persons, settings.mode, settings.favoriteStores, productById, settings.budgetCents, settings.budgetUse, stock, liked],
   );
 
   // Neue Woche → neuer Plan: nach Budget, Angeboten und Vorlieben, ohne die Gerichte der letzten zwei Wochen.

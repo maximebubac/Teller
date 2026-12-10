@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeftRight, Check, ChevronLeft, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronLeft, ExternalLink, Pencil, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { DAY_LONG } from "@/lib/core/dates";
 import { formatAmount, formatEuro } from "@/lib/core/format";
 import type { Ingredient, Recipe } from "@/lib/core/types";
 import { isApproximate, type IngredientPrice } from "@/lib/planner/evaluate";
 import { unitLabel } from "@/lib/recipes/units";
-import { rankSwapCandidates } from "@/lib/planner/optimizer";
+import { enforcePreferences, rankSwapCandidates } from "@/lib/planner/optimizer";
+import type { Rating } from "@/lib/app/state";
 import { DayPickerSheet } from "../day-picker-sheet";
 import { RecipeEditor } from "../recipe-editor";
 import { RecipeArt } from "../recipe-art";
@@ -44,7 +45,7 @@ export function RecipeDetail({
   dayParam: number | null;
 }) {
   const router = useRouter();
-  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext, aiAvailable, feed } = useTeller();
+  const { state, dispatch, days, priceOf, recipes, recipeById, preferences, planContext, aiAvailable, feed, fullPlan } = useTeller();
   const [tab, setTab] = useState<Tab>("zutaten");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -95,6 +96,17 @@ export function RecipeDetail({
   };
 
   const back = () => (window.history.length > 1 ? router.back() : router.push("/plan"));
+
+  const rating = state.ratings[recipe.id] ?? null;
+  const rate = (next: Rating) => {
+    const value = rating === next ? null : next;
+    dispatch({ type: "rateRecipe", recipeId: recipe.id, rating: value });
+    if (value !== -1 || !fullPlan.some((r) => r.id === recipe.id)) return;
+    // „Nicht nochmal“ für ein eingeplantes Rezept: sofort durch das beste passende ersetzen
+    const disliked = new Set(preferences.disliked ?? []).add(recipe.id);
+    const adjusted = enforcePreferences(fullPlan, recipes, planContext, { ...preferences, disliked });
+    dispatch({ type: "setPlan", plan: adjusted.map((r) => r.id) });
+  };
 
   const swap = () => {
     // Kandidaten nach Bewertung des ganzen Plans (Budget, Angebote, geteilte Zutaten, Abwechslung)
@@ -251,6 +263,36 @@ export function RecipeDetail({
             <ExternalLink size={12} strokeWidth={1.8} aria-hidden="true" />
           </a>
         </p>
+        )}
+
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Bewertung">
+          <button
+            type="button"
+            onClick={() => rate(1)}
+            aria-pressed={rating === 1}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors ${
+              rating === 1 ? "bg-save text-canvas" : "bg-card text-ink hover:bg-line"
+            }`}
+          >
+            <ThumbsUp size={16} strokeWidth={1.8} aria-hidden="true" /> Schmeckt uns
+          </button>
+          <button
+            type="button"
+            onClick={() => rate(-1)}
+            aria-pressed={rating === -1}
+            className={`inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-[15px] font-semibold transition-colors ${
+              rating === -1 ? "bg-accent text-canvas" : "bg-card text-ink hover:bg-line"
+            }`}
+          >
+            <ThumbsDown size={16} strokeWidth={1.8} aria-hidden="true" /> Nicht nochmal
+          </button>
+        </div>
+        {rating !== null && (
+          <p className="mt-1.5 text-[13px] text-ink-3">
+            {rating === 1
+              ? "Kommt öfter in den Wochenplan."
+              : "Wird nicht mehr eingeplant. Nochmal tippen hebt das auf."}
+          </p>
         )}
 
         {feed.reasons[recipe.id] && (

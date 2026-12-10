@@ -8,6 +8,8 @@ export interface Preferences {
   diet: DietPreference;
   /** Zutaten, die nicht vorkommen dürfen („pilze“, „koriander“) */
   exclusions: readonly string[];
+  /** Mit „Nicht nochmal“ bewertete Rezepte – werden nie eingeplant */
+  disliked?: ReadonlySet<string>;
 }
 
 export function matchesDiet(recipe: Recipe, diet: DietPreference): boolean {
@@ -33,5 +35,7 @@ export function excludedIngredient(recipe: Recipe, exclusions: readonly string[]
 }
 
 export function matchesPreferences(recipe: Recipe, prefs: Preferences): boolean {
-  return matchesDiet(recipe, prefs.diet) && excludedIngredient(recipe, prefs.exclusions) === null;
+  return (
+    !prefs.disliked?.has(recipe.id) && matchesDiet(recipe, prefs.diet) && excludedIngredient(recipe, prefs.exclusions) === null
+  );
 }
